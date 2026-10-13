@@ -15,6 +15,7 @@ Browser
 
 - `server/api/` — HTTP only. Staff `businessId` comes from the session, never from the client body.
 - `server/application/scheduling/` — `checkAvailability`, `reserveAppointment`, `cancelAppointment`, `completeAppointment`, `markNoShow`, `createCalendarBlock`, `updateCalendarBlock`, `cancelCalendarBlock`, `getCalendarDay`, `pickBarberOrder`. No H3/`createError`.
+- `server/application/booking/` — public catalog, public date/horizon checks, and a thin wrapper that calls `reserveAppointment` with `source: 'online'`. Staff routes do not use it.
 - `server/domain/scheduling/` — slot grid, hour intersection, timezone, half-open ranges, error helpers.
 - `server/db/` — Drizzle + PostgreSQL.
 
@@ -37,7 +38,7 @@ Guest contact lives on the appointment (`guest_name`, optional phone/email). The
 1. Load business timezone and active services.
 2. Eligible active barbers (all requested services).
 3. Weekday in the business timezone.
-4. Effective hours = business hours, intersected with staff hours when staff hours exist. No business hours = closed.
+4. Effective hours = business hours, intersected with staff hours when staff hours exist. No business hours = closed (`closed: true`). An open day with an empty slot list is not closed.
 5. Subtract occupying appointments (`confirmed`, `completed`) and active blocks.
 6. Convert local ranges to instants.
 7. Emit 10-minute starts that fit the full duration and are not in the past.
