@@ -1,26 +1,16 @@
-import { checkAvailability } from '../application/scheduling/check-availability'
+import { getPublicAvailability } from '../application/booking/public-availability'
 import { getDb } from '../db/client'
-import { business } from '../db/schema'
 import { badRequest, throwDomain } from '../utils/http-error'
-import { availabilityQuerySchema } from '../validation/config'
+import { publicAvailabilityQuerySchema } from '../validation/public-booking'
 
 export default defineEventHandler(async (event) => {
-  const parsed = availabilityQuerySchema.safeParse(getQuery(event))
+  const parsed = publicAvailabilityQuerySchema.safeParse(getQuery(event))
   if (!parsed.success)
-    badRequest('Date and serviceIds are required.')
-
-  const serviceIds = Array.isArray(parsed.data.serviceIds)
-    ? parsed.data.serviceIds
-    : [parsed.data.serviceIds]
+    badRequest('Date and service are required.')
 
   try {
-    const db = getDb()
-    const shop = (await db.select({ id: business.id }).from(business).limit(1))[0]
-    if (!shop)
-      badRequest('Business is not configured.')
-    return await checkAvailability(db, {
-      businessId: shop.id,
-      serviceIds,
+    return await getPublicAvailability(getDb(), {
+      serviceIds: parsed.data.serviceIds,
       localDate: parsed.data.localDate,
       staffMemberId: parsed.data.staffMemberId,
     })
