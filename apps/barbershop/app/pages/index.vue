@@ -4,16 +4,24 @@
       Crypto Barber Shop
     </p>
     <h1 class="mb-3 text-3xl font-semibold">
-      Operations dashboard
+      Book a visit
     </h1>
     <p class="mb-6 text-muted">
-      Configure services, barbers, and hours from the staff dashboard. The staff calendar is there too. Public booking comes later.
+      Choose a service, a barber, and a time. No account needed.
     </p>
-    <NuxtLink
-      to="/app"
-      class="text-accent underline"
-    >
-      Open staff dashboard
-    </NuxtLink>
+    <div class="flex flex-wrap gap-4">
+      <NuxtLink
+        to="/book"
+        class="inline-flex min-h-11 items-center rounded bg-accent px-4 text-white"
+      >
+        Book an appointment
+      </NuxtLink>
+      <NuxtLink
+        to="/app"
+        class="inline-flex min-h-11 items-center underline"
+      >
+        Staff dashboard
+      </NuxtLink>
+    </div>
   </main>
 </template>
