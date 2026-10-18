@@ -1,0 +1,85 @@
+export interface PublicShop {
+  name: string
+  phone: string
+  email: string
+  addressLine: string
+  city: string
+  region: string
+  postalCode: string
+  country: string
+  timezone: string
+  today: string
+  cancelNoticeHours: number
+  contactInstructions: string
+}
+
+export interface PublicService {
+  id: string
+  name: string
+  description: string
+  durationMinutes: number
+  priceCents: number
+  currency: string
+  sortOrder: number
+}
+
+export interface PublicBarber {
+  id: string
+  name: string
+  specialty: string | null
+  sortOrder: number
+  serviceIds: string[]
+}
+
+export interface PublicBookingContext {
+  shop: PublicShop
+  services: PublicService[]
+  barbers: PublicBarber[]
+  hours: Array<{
+    weekday: number
+    closed: boolean
+    startLocal: string | null
+    endLocal: string | null
+  }>
+  horizonDays: number
+}
+
+export interface PublicSlot {
+  startAt: string
+  startLocal: string
+  staffMemberId?: string
+}
+
+export interface PublicAvailability {
+  timezone: string
+  durationMinutes: number
+  closed: boolean
+  slots: PublicSlot[]
+}
+
+export interface PublicConfirmation {
+  id: string
+  reference: string
+  status: 'confirmed'
+  source: 'online'
+  staffMemberId: string
+  staffName: string
+  localDate: string
+  startLocal: string
+  endLocal: string
+  timezone: string
+  guestName: string
+  services: Array<{
+    serviceName: string
+    durationMinutes: number
+    priceCents: number
+    currency: string
+  }>
+  totalPriceCents: number
+  currency: string
+  cancelNoticeHours: number
+  contactInstructions: string
+  shopPhone: string
+}
+
+export const CONFIRMATION_STORAGE_KEY = 'barbershop-public-confirmation'
