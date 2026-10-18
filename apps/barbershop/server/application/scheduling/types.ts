@@ -19,6 +19,8 @@ export interface AvailabilitySlot {
 export interface AvailabilityResult {
   timezone: string
   durationMinutes: number
+  /** True only when the shop has no business-hours row for that weekday. */
+  closed: boolean
   slots: AvailabilitySlot[]
 }
 

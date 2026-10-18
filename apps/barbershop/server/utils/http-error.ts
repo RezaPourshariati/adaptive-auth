@@ -2,6 +2,9 @@ import { DomainError } from '../domain/rules'
 
 const STATUS_BY_CODE: Record<string, number> = {
   BUSINESS_NOT_FOUND: 404,
+  BUSINESS_NOT_CONFIGURED: 400,
+  BUSINESS_AMBIGUOUS: 500,
+  RATE_LIMITED: 429,
   SERVICE_NOT_FOUND: 404,
   STAFF_NOT_FOUND: 404,
   APPOINTMENT_NOT_FOUND: 404,

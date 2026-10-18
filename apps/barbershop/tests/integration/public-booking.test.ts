@@ -1,0 +1,235 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/postgres-js'
+import { migrate } from 'drizzle-orm/postgres-js/migrator'
+import postgres from 'postgres'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readShopBookingContext } from '../../server/application/booking/get-public-booking-context'
+import { availabilityForShop } from '../../server/application/booking/public-availability'
+import { reserveAtShop } from '../../server/application/booking/public-reservation'
+import { reserveAppointment } from '../../server/application/scheduling/reserve-appointment'
+import {
+  appointment,
+  appointmentService,
+  business,
+  calendarBlock,
+  service,
+  staffMember,
+  staffService,
+  workingHours,
+} from '../../server/db/schema'
+import { localToInstant } from '../../server/domain/scheduling/time'
+
+function loadDatabaseUrlFromEnvFile() {
+  if (process.env.BARBERSHOP_TEST_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim())
+    return
+  const envPath = join(dirname(fileURLToPath(import.meta.url)), '../../.env')
+  if (!existsSync(envPath))
+    return
+  const line = readFileSync(envPath, 'utf8').split(/\r?\n/).find(item => item.startsWith('DATABASE_URL='))
+  if (line)
+    process.env.DATABASE_URL = line.slice('DATABASE_URL='.length).trim()
+}
+
+loadDatabaseUrlFromEnvFile()
+
+const databaseUrl = process.env.BARBERSHOP_TEST_DATABASE_URL?.trim()
+  || process.env.DATABASE_URL?.trim()
+
+const describeDb = describe.skipIf(!databaseUrl)
+
+const TZ = 'America/Vancouver'
+const DATE = '2026-09-14'
+const NOW = localToInstant(DATE, '10:00', TZ)
+
+describeDb('public booking integration', () => {
+  const sql = postgres(databaseUrl!)
+  const db = drizzle(sql)
+  const shops: string[] = []
+
+  beforeAll(async () => {
+    await migrate(db, {
+      migrationsFolder: join(dirname(fileURLToPath(import.meta.url)), '../../drizzle'),
+    })
+  })
+
+  afterAll(async () => {
+    for (const id of shops)
+      await destroyShop(id)
+    await sql.end()
+  })
+
+  async function destroyShop(id: string) {
+    await db.delete(appointmentService).where(eq(appointmentService.businessId, id))
+    await db.delete(appointment).where(eq(appointment.businessId, id))
+    await db.delete(calendarBlock).where(eq(calendarBlock.businessId, id))
+    await db.delete(business).where(eq(business.id, id))
+  }
+
+  async function seedShop() {
+    const [shop] = await db.insert(business).values({
+      name: 'Public Test Shop',
+      phone: '+1 604-555-0199',
+      email: 'public@test.example',
+      addressLine: '9 Guest St',
+      city: 'Vancouver',
+      region: 'BC',
+      postalCode: 'V5V 1A1',
+      country: 'Canada',
+      timezone: TZ,
+      cancelNoticeHours: 6,
+      contactInstructions: 'Call the desk.',
+    }).returning()
+    shops.push(shop!.id)
+    await db.insert(workingHours).values(
+      [1, 2, 3, 4, 5, 6].map(weekday => ({
+        businessId: shop!.id,
+        ownerType: 'business' as const,
+        weekday,
+        startLocal: '08:00:00',
+        endLocal: '19:00:00',
+      })),
+    )
+    const barbers = await db.insert(staffMember).values([
+      { businessId: shop!.id, name: 'Moe', active: true, sortOrder: 0 },
+      { businessId: shop!.id, name: 'Jamil', active: true, sortOrder: 1 },
+      { businessId: shop!.id, name: 'Inactive', active: false, sortOrder: 2 },
+    ]).returning()
+    const services = await db.insert(service).values([
+      { businessId: shop!.id, name: 'Haircut', durationMinutes: 40, priceCents: 4000, active: true, currency: 'CAD' },
+      { businessId: shop!.id, name: 'Beard Trim', durationMinutes: 20, priceCents: 2500, active: true, currency: 'CAD' },
+      { businessId: shop!.id, name: 'Retired Cut', durationMinutes: 40, priceCents: 4000, active: false, currency: 'CAD' },
+    ]).returning()
+    const moe = barbers.find(item => item.name === 'Moe')!
+    const jamil = barbers.find(item => item.name === 'Jamil')!
+    const cut = services.find(item => item.name === 'Haircut')!
+    const beard = services.find(item => item.name === 'Beard Trim')!
+    await db.insert(staffService).values([
+      { businessId: shop!.id, staffMemberId: moe.id, serviceId: cut.id },
+      { businessId: shop!.id, staffMemberId: moe.id, serviceId: beard.id },
+      { businessId: shop!.id, staffMemberId: jamil.id, serviceId: cut.id },
+    ])
+    return { shop: shop!, moe, jamil, cut, beard }
+  }
+
+  function book(shopId: string, extra: Record<string, unknown> = {}) {
+    return reserveAtShop(db, shopId, {
+      serviceIds: extra.serviceIds as string[] ?? [],
+      staffMemberId: extra.staffMemberId as string | undefined,
+      guestName: (extra.guestName as string) ?? 'Ada Guest',
+      guestPhone: (extra.guestPhone as string) ?? '6045550100',
+      guestEmail: extra.guestEmail as string | undefined,
+      notes: extra.notes as string | undefined,
+      localDate: (extra.localDate as string) ?? DATE,
+      startLocal: (extra.startLocal as string) ?? '11:00',
+    }, NOW)
+  }
+
+  it('reads active services, eligible barbers, closed weekdays, and the configured notice', async () => {
+    const { shop, moe, cut } = await seedShop()
+    const context = await readShopBookingContext(db, shop.id, NOW)
+    expect(context.horizonDays).toBe(21)
+    expect(context.shop.cancelNoticeHours).toBe(6)
+    expect(context.shop.contactInstructions).toBe('Call the desk.')
+    expect(context.shop.today).toBe(DATE)
+    expect(context.shop).not.toHaveProperty('depositPercent')
+    expect(context.services.map(item => item.name)).toEqual(['Beard Trim', 'Haircut'])
+    expect(context.barbers.map(item => item.name)).toEqual(['Moe', 'Jamil'])
+    expect(context.barbers[0]?.serviceIds).toEqual(expect.arrayContaining([cut.id]))
+    expect(context.barbers.some(item => item.id === moe.id)).toBe(true)
+    expect(context.hours.find(item => item.weekday === 0)?.closed).toBe(true)
+    expect(context.hours.find(item => item.weekday === 1)?.closed).toBe(false)
+  })
+
+  it('marks a closed weekday and still returns open days with slots', async () => {
+    const { shop, moe, cut } = await seedShop()
+    const closed = await availabilityForShop(db, shop.id, {
+      serviceIds: [cut.id],
+      localDate: '2026-09-20',
+      staffMemberId: moe.id,
+    }, NOW)
+    expect(closed.closed).toBe(true)
+    expect(closed.slots).toEqual([])
+
+    const open = await availabilityForShop(db, shop.id, {
+      serviceIds: [cut.id],
+      localDate: DATE,
+      staffMemberId: moe.id,
+    }, NOW)
+    expect(open.closed).toBe(false)
+    expect(open.slots.some(slot => slot.startLocal === '11:00')).toBe(true)
+    expect(open.slots.some(slot => slot.startLocal === '09:00')).toBe(false)
+    const anyBarber = await availabilityForShop(db, shop.id, {
+      serviceIds: [cut.id],
+      localDate: DATE,
+    }, NOW)
+    expect(anyBarber.slots.some(slot => slot.startLocal === '11:00')).toBe(true)
+    expect(anyBarber.slots.every(slot => slot.staffMemberId == null)).toBe(true)
+  })
+
+  it('confirms an online guest visit with a server snapshot and a real barber', async () => {
+    const { shop, cut } = await seedShop()
+    await db.update(service).set({ priceCents: 1234, durationMinutes: 40 }).where(eq(service.id, cut.id))
+    const result = await book(shop.id, {
+      serviceIds: [cut.id],
+      guestEmail: 'ada@guest.example',
+      notes: 'Fade on the sides',
+    })
+    expect(result.source).toBe('online')
+    expect(result.status).toBe('confirmed')
+    expect(result.staffName).toBe('Moe')
+    expect(result.reference).toBe(result.id.slice(0, 8).toUpperCase())
+    expect(result.totalPriceCents).toBe(1234)
+    expect(result.services[0]).toMatchObject({ serviceName: 'Haircut', durationMinutes: 40, priceCents: 1234 })
+    expect(result).not.toHaveProperty('guestPhone')
+    expect(result).not.toHaveProperty('guestEmail')
+    expect(result.startLocal).toBe('11:00')
+    expect(result.endLocal).toBe('11:40')
+
+    const [row] = await db.select().from(appointment).where(eq(appointment.id, result.id))
+    expect(row?.source).toBe('online')
+    expect(row?.guestPhone).toBe('6045550100')
+    expect(row?.guestEmail).toBe('ada@guest.example')
+    expect(row?.notes).toBe('Fade on the sides')
+    expect(row?.staffMemberId).toBe(result.staffMemberId)
+  })
+
+  it('rejects a second public service, inactive or ineligible choices, past times, and the far horizon', async () => {
+    const { shop, jamil, cut, beard } = await seedShop()
+    const retired = (await db.select().from(service).where(eq(service.businessId, shop.id)))
+      .find(item => item.name === 'Retired Cut')!
+    await expect(book(shop.id, { serviceIds: [cut.id, beard.id] })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+    await expect(book(shop.id, { serviceIds: [retired.id] })).rejects.toMatchObject({ code: 'SERVICE_INACTIVE' })
+    await expect(book(shop.id, { serviceIds: [beard.id], staffMemberId: jamil.id })).rejects.toMatchObject({ code: 'STAFF_NOT_ELIGIBLE' })
+    await expect(book(shop.id, { serviceIds: [cut.id], startLocal: '09:00' })).rejects.toMatchObject({ code: 'INVALID_TIME' })
+    await expect(book(shop.id, { serviceIds: [cut.id], localDate: '2026-09-13' })).rejects.toMatchObject({ code: 'INVALID_TIME' })
+    await expect(book(shop.id, { serviceIds: [cut.id], localDate: '2026-10-05' })).rejects.toMatchObject({ message: expect.stringMatching(/booking window/) })
+  })
+
+  it('lets staff reserve a past slot that the public adapter rejects', async () => {
+    const { shop, moe, cut } = await seedShop()
+    await expect(book(shop.id, { serviceIds: [cut.id], startLocal: '09:00' })).rejects.toMatchObject({ code: 'INVALID_TIME' })
+    const staff = await reserveAppointment(db, {
+      businessId: shop.id,
+      serviceIds: [cut.id],
+      staffMemberId: moe.id,
+      source: 'phone',
+      guestName: 'Phone Guest',
+      guestPhone: '6045550101',
+      localDate: DATE,
+      startLocal: '09:00',
+    })
+    expect(staff.appointment.source).toBe('phone')
+    expect(staff.appointment.staffMemberId).toBe(moe.id)
+  })
+
+  it('returns the existing slot conflict when the chair is already taken', async () => {
+    const { shop, moe, cut } = await seedShop()
+    await book(shop.id, { serviceIds: [cut.id], staffMemberId: moe.id, startLocal: '12:00' })
+    await expect(book(shop.id, { serviceIds: [cut.id], staffMemberId: moe.id, startLocal: '12:00' }))
+      .rejects
+      .toMatchObject({ code: 'SLOT_UNAVAILABLE' })
+  })
+})

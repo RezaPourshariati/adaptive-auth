@@ -32,7 +32,7 @@ export async function checkAvailability(
     weekday,
   })
   if (!businessHours) {
-    return { timezone: shop.timezone, durationMinutes, slots: [] }
+    return { timezone: shop.timezone, durationMinutes, closed: true, slots: [] }
   }
 
   const candidates = await loadEligibleBarbers(db, {
@@ -43,7 +43,7 @@ export async function checkAvailability(
   if (!candidates.length) {
     if (input.staffMemberId)
       schedulingError('STAFF_NOT_ELIGIBLE', 'That barber cannot perform the requested services.')
-    return { timezone: shop.timezone, durationMinutes, slots: [] }
+    return { timezone: shop.timezone, durationMinutes, closed: false, slots: [] }
   }
 
   const appointments = await loadOccupyingAppointments(db, {
@@ -100,7 +100,7 @@ export async function checkAvailability(
       }
     })
 
-  return { timezone: shop.timezone, durationMinutes, slots }
+  return { timezone: shop.timezone, durationMinutes, closed: false, slots }
 }
 
 async function loadBusiness(db: DbExecutor, businessId: string) {
