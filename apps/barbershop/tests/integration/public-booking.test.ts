@@ -10,7 +10,10 @@ import { readShopBookingContext } from '../../server/application/booking/get-pub
 import { availabilityForShop } from '../../server/application/booking/public-availability'
 import { reserveAtShop } from '../../server/application/booking/public-reservation'
 import { reserveAppointment } from '../../server/application/scheduling/reserve-appointment'
-import {
+import * as schema from '../../server/db/schema'
+import { localToInstant } from '../../server/domain/scheduling/time'
+
+const {
   appointment,
   appointmentService,
   business,
@@ -19,8 +22,7 @@ import {
   staffMember,
   staffService,
   workingHours,
-} from '../../server/db/schema'
-import { localToInstant } from '../../server/domain/scheduling/time'
+} = schema
 
 function loadDatabaseUrlFromEnvFile() {
   if (process.env.BARBERSHOP_TEST_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim())
@@ -46,7 +48,7 @@ const NOW = localToInstant(DATE, '10:00', TZ)
 
 describeDb('public booking integration', () => {
   const sql = postgres(databaseUrl!)
-  const db = drizzle(sql)
+  const db = drizzle(sql, { schema })
   const shops: string[] = []
 
   beforeAll(async () => {
@@ -185,6 +187,7 @@ describeDb('public booking integration', () => {
     expect(result.services[0]).toMatchObject({ serviceName: 'Haircut', durationMinutes: 40, priceCents: 1234 })
     expect(result).not.toHaveProperty('guestPhone')
     expect(result).not.toHaveProperty('guestEmail')
+    expect(result).not.toHaveProperty('notes')
     expect(result.startLocal).toBe('11:00')
     expect(result.endLocal).toBe('11:40')
 
@@ -206,6 +209,14 @@ describeDb('public booking integration', () => {
     await expect(book(shop.id, { serviceIds: [cut.id], startLocal: '09:00' })).rejects.toMatchObject({ code: 'INVALID_TIME' })
     await expect(book(shop.id, { serviceIds: [cut.id], localDate: '2026-09-13' })).rejects.toMatchObject({ code: 'INVALID_TIME' })
     await expect(book(shop.id, { serviceIds: [cut.id], localDate: '2026-10-05' })).rejects.toMatchObject({ message: expect.stringMatching(/booking window/) })
+    await expect(availabilityForShop(db, shop.id, {
+      serviceIds: [cut.id],
+      localDate: '2026-09-13',
+    }, NOW)).rejects.toMatchObject({ code: 'INVALID_TIME' })
+    await expect(availabilityForShop(db, shop.id, {
+      serviceIds: [cut.id],
+      localDate: '2026-10-05',
+    }, NOW)).rejects.toMatchObject({ message: expect.stringMatching(/booking window/) })
   })
 
   it('lets staff reserve a past slot that the public adapter rejects', async () => {

@@ -1,6 +1,7 @@
 {
   "references": [
-    { "path": "./.nuxt/tsconfig.json" }
+    { "path": "./.nuxt/tsconfig.json" },
+    { "path": "./tsconfig.vitest.json" }
   ],
   "files": []
 }

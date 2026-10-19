@@ -7,6 +7,7 @@ import {
   formatPrice,
   horizonDates,
   isWithinHorizon,
+  queryFromDraft,
   selectBarber,
   selectDate,
   selectService,
@@ -82,6 +83,7 @@ describe('public booking schemas', () => {
     expect(parsed.data).not.toHaveProperty('businessId')
     expect(parsed.data).not.toHaveProperty('startAt')
     expect(parsed.data).not.toHaveProperty('price')
+    expect(parsed.data).not.toHaveProperty('duration')
   })
 
   it('rejects two public services', () => {
@@ -105,6 +107,16 @@ describe('public booking rate limit', () => {
     expect(() => assertPublicBookingRateLimit('203.0.113.8', start + 8)).toThrow(DomainError)
     expect(() => assertPublicBookingRateLimit('203.0.113.9', start + 8)).not.toThrow()
     expect(() => assertPublicBookingRateLimit('203.0.113.8', start + 10 * 60 * 1000 + 9)).not.toThrow()
+    resetPublicBookingRateLimit()
+  })
+
+  it('does not store an attempt that is already over the limit', () => {
+    resetPublicBookingRateLimit()
+    const start = Date.parse('2026-09-14T18:00:00.000Z')
+    for (let attempt = 0; attempt < 8; attempt++)
+      assertPublicBookingRateLimit('203.0.113.10', start + attempt)
+    expect(() => assertPublicBookingRateLimit('203.0.113.10', start + 8)).toThrow(DomainError)
+    expect(() => assertPublicBookingRateLimit('203.0.113.10', start + 10 * 60 * 1000)).not.toThrow()
     resetPublicBookingRateLimit()
   })
 })
@@ -165,6 +177,25 @@ describe('booking page state', () => {
     })
     expect(draft.serviceId).toBeNull()
     expect(draft.date).toBeNull()
+  })
+
+  it('puts only service, barber, date, and confirmation in the url', () => {
+    expect(queryFromDraft({
+      ...emptyDraft(),
+      serviceId,
+      barberId: 'any',
+      date: '2026-09-14',
+      guestName: 'Ada',
+      guestPhone: '6045550100',
+      guestEmail: 'ada@guest.example',
+      notes: 'Window seat',
+      step: 'review',
+    }, false)).toEqual({
+      service: serviceId,
+      barber: 'any',
+      date: '2026-09-14',
+    })
+    expect(queryFromDraft({ ...emptyDraft(), step: 'success' }, true)).toEqual({ confirmed: '1' })
   })
 
   it('formats price and the short reference from the appointment id', () => {
