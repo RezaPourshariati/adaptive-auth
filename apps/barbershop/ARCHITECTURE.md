@@ -45,6 +45,22 @@ Guest contact lives on the appointment (`guest_name`, optional phone/email). The
 
 Any Barber returns the union of start times and does not assign a barber.
 
+### Public read models
+
+Two read-only responses feed the public timeline. Both call `checkAvailability`; neither contains a second scheduler, and neither changes `GET /api/availability` or `POST /api/appointments`.
+
+`GET /api/booking/day?serviceIds=<one>&localDate=YYYY-MM-DD` (`dayTimelineForShop`)
+
+- `shopHours`, `closed`, `durationMinutes`, `today`, `nowLocal` (only when the date is today).
+- `anyStarts`: the Any Barber union from one `checkAvailability` call without staff.
+- `barbers[]`: eligible active barbers in `sort_order` with `hours` (business ∩ staff), `starts` from `checkAvailability` with that `staffMemberId`, and `busy[]` ranges clipped to the day and classified `booked` (occupying appointment) or `blocked` (active block; shop-wide blocks appear on every row).
+- Privacy: no guest name/phone/email, no appointment id, no block title. Only local `HH:MM` ranges and a kind.
+
+`GET /api/booking/days?serviceIds=<one>[&staffMemberId=…]` (`daysForShop`)
+
+- One entry per shop-local date from today through the 21-day horizon: `{ date, closed, bookableStarts }`.
+- `bookableStarts` = number of **distinct valid start times for the selected service on that date**, i.e. `checkAvailability(...).slots.length`. It is not the number of existing appointments and not raw opening hours. With `staffMemberId` it counts that barber's starts; without it, it counts the Any Barber union, so a start offered by three barbers counts once.
+
 ## Reservation and concurrency
 
 `reserveAppointment` is the only writer for real bookings.

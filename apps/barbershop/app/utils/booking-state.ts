@@ -1,6 +1,14 @@
 import type { PublicBarber, PublicService } from './booking-types'
 
-export type BookingStep = 'service' | 'barber' | 'when' | 'guest' | 'review' | 'success'
+/** The barber is chosen on the timeline, so there is no separate barber step. */
+export type BookingStep = 'service' | 'when' | 'guest' | 'review' | 'success'
+
+export const BOOKING_STEPS: Array<{ id: Exclude<BookingStep, 'success'>, label: string }> = [
+  { id: 'service', label: 'Service' },
+  { id: 'when', label: 'Barber & time' },
+  { id: 'guest', label: 'Your details' },
+  { id: 'review', label: 'Review' },
+]
 
 export interface BookingDraft {
   step: BookingStep
@@ -55,6 +63,17 @@ export function selectDate(draft: BookingDraft, date: string): BookingDraft {
 
 export function selectTime(draft: BookingDraft, startLocal: string): BookingDraft {
   return { ...draft, startLocal }
+}
+
+/** A start picked on a timeline row chooses the barber (or Any Barber) and the time together. */
+export function selectRowTime(draft: BookingDraft, barberId: string | 'any', startLocal: string): BookingDraft {
+  return { ...draft, barberId, startLocal }
+}
+
+const LOCAL_HM = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+
+export function isLocalHm(value: unknown): value is string {
+  return typeof value === 'string' && LOCAL_HM.test(value)
 }
 
 export function afterConflict(draft: BookingDraft): BookingDraft {
@@ -119,14 +138,17 @@ export function draftFromCatalog(input: {
     : null
   const dateParam = typeof input.query.date === 'string' ? input.query.date : ''
   const date = isWithinHorizon(dateParam, input.today, input.horizonDays) ? dateParam : null
+  const startLocal = date && barberId && isLocalHm(input.query.time) ? input.query.time : null
   return {
     ...withService,
     barberId,
     date,
-    step: 'service',
+    startLocal,
+    step: 'when',
   }
 }
 
+/** Only the booking choice goes in the URL. Guest name, phone, email, and notes never do. */
 export function queryFromDraft(draft: BookingDraft, confirmed: boolean): Record<string, string> {
   const query: Record<string, string> = {}
   if (draft.serviceId)
@@ -135,6 +157,8 @@ export function queryFromDraft(draft: BookingDraft, confirmed: boolean): Record<
     query.barber = draft.barberId
   if (draft.date)
     query.date = draft.date
+  if (draft.startLocal)
+    query.time = draft.startLocal
   if (confirmed)
     query.confirmed = '1'
   return query

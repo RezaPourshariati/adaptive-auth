@@ -57,6 +57,47 @@ export interface PublicAvailability {
   slots: PublicSlot[]
 }
 
+export interface PublicBusyInterval {
+  startLocal: string
+  endLocal: string
+  kind: 'booked' | 'blocked'
+}
+
+export interface PublicDayBarber {
+  id: string
+  name: string
+  specialty: string | null
+  hours: { startLocal: string, endLocal: string } | null
+  starts: string[]
+  busy: PublicBusyInterval[]
+}
+
+export interface PublicDayTimeline {
+  date: string
+  timezone: string
+  today: string
+  nowLocal: string | null
+  closed: boolean
+  shopHours: { startLocal: string, endLocal: string } | null
+  durationMinutes: number
+  anyStarts: string[]
+  barbers: PublicDayBarber[]
+}
+
+export interface PublicDayAvailability {
+  date: string
+  closed: boolean
+  bookableStarts: number
+}
+
+export interface PublicDaysResult {
+  timezone: string
+  today: string
+  horizonDays: number
+  staffMemberId: string | null
+  days: PublicDayAvailability[]
+}
+
 export interface PublicConfirmation {
   id: string
   reference: string
