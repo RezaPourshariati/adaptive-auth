@@ -13,33 +13,43 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="grid gap-3">
+  <div>
     <p
       v-if="!services.length"
-      class="text-muted"
+      class="notice"
     >
       No services are available to book online right now.
     </p>
-    <button
-      v-for="service in services"
-      :key="service.id"
-      type="button"
-      class="min-h-11 rounded border bg-panel px-4 py-3 text-left"
-      :class="service.id === selectedId ? 'border-accent' : 'border-line'"
-      :aria-pressed="service.id === selectedId"
-      data-testid="book-service"
-      @click="emit('select', service.id)"
+    <div
+      v-else
+      class="grid gap-3 sm:grid-cols-2"
     >
-      <span class="block font-semibold">{{ service.name }}</span>
-      <span class="mt-1 block text-sm text-muted">
-        {{ service.durationMinutes }} min · {{ formatPrice(service.priceCents, service.currency) }}
-      </span>
-      <span
-        v-if="service.description"
-        class="mt-1 block text-sm"
+      <button
+        v-for="service in services"
+        :key="service.id"
+        type="button"
+        class="choice group flex min-h-24 flex-col gap-2 p-4"
+        :aria-pressed="service.id === selectedId"
+        data-testid="book-service"
+        @click="emit('select', service.id)"
       >
-        {{ service.description }}
-      </span>
-    </button>
+        <span class="flex items-start justify-between gap-3">
+          <span class="font-display text-lg leading-tight">{{ service.name }}</span>
+          <span class="shrink-0 rounded-full bg-paper-deep px-2.5 py-1 text-sm font-semibold">
+            {{ formatPrice(service.priceCents, service.currency) }}
+          </span>
+        </span>
+        <span class="text-sm text-muted">
+          {{ service.durationMinutes }} min
+          <template v-if="service.description">
+            · {{ service.description }}
+          </template>
+        </span>
+        <span class="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-accent">
+          {{ service.id === selectedId ? 'Selected' : 'Choose' }}
+          <span aria-hidden="true">→</span>
+        </span>
+      </button>
+    </div>
   </div>
 </template>

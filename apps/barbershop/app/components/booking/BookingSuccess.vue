@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PublicConfirmation } from '~/utils/booking-types'
 import { formatPrice } from '~/utils/booking-state'
+import { longDateLabel } from '~/utils/timeline-layout'
 
 defineProps<{
   confirmation: PublicConfirmation
@@ -13,46 +14,79 @@ const emit = defineEmits<{
 
 <template>
   <div data-testid="book-success">
-    <h2
-      tabindex="-1"
-      class="mb-4 text-2xl font-semibold"
-    >
-      Booking confirmed
-    </h2>
-    <div class="grid gap-3 rounded border border-line bg-panel p-4">
-      <p>
-        Reference
-        <strong>{{ confirmation.reference }}</strong>
-      </p>
-      <p
-        v-for="service in confirmation.services"
-        :key="service.serviceName"
+    <div class="mb-5 flex items-start gap-3">
+      <span
+        class="grid size-11 shrink-0 place-items-center rounded-full bg-ok text-white"
+        aria-hidden="true"
       >
-        {{ service.serviceName }} · {{ service.durationMinutes }} min · {{ formatPrice(service.priceCents, service.currency) }}
-      </p>
-      <p>Barber<br><strong>{{ confirmation.staffName }}</strong></p>
-      <p>{{ confirmation.localDate }} · {{ confirmation.startLocal }}–{{ confirmation.endLocal }}</p>
-      <p class="text-sm text-muted">
-        Times shown in {{ confirmation.timezone }}.
-      </p>
-      <p>{{ confirmation.guestName }}</p>
-      <p class="text-sm">
-        To cancel or change this appointment, contact the shop at least {{ confirmation.cancelNoticeHours }} hours ahead.
-        <span v-if="confirmation.shopPhone"> Call {{ confirmation.shopPhone }}.</span>
-      </p>
-      <p
-        v-if="confirmation.contactInstructions"
-        class="text-sm text-muted"
-      >
-        {{ confirmation.contactInstructions }}
-      </p>
+        <i class="pi pi-check" />
+      </span>
+      <div>
+        <p class="text-sm text-muted">
+          You’re booked, {{ confirmation.guestName }}.
+        </p>
+        <p class="font-display text-2xl">
+          Reference <span class="tracking-wider">{{ confirmation.reference }}</span>
+        </p>
+      </div>
     </div>
+    <dl class="grid gap-4 rounded-card border border-line bg-paper-deep/60 p-5 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <dt class="eyebrow">
+          Service
+        </dt>
+        <dd
+          v-for="service in confirmation.services"
+          :key="service.serviceName"
+          class="mt-1"
+        >
+          <span class="font-semibold">{{ service.serviceName }}</span>
+          <span class="text-muted"> · {{ service.durationMinutes }} min · {{ formatPrice(service.priceCents, service.currency) }}</span>
+        </dd>
+      </div>
+      <div>
+        <dt class="eyebrow">
+          Barber
+        </dt>
+        <dd class="mt-1 font-semibold">
+          {{ confirmation.staffName }}
+        </dd>
+      </div>
+      <div>
+        <dt class="eyebrow">
+          When
+        </dt>
+        <dd class="mt-1 font-semibold">
+          {{ longDateLabel(confirmation.localDate) }}
+        </dd>
+        <dd class="text-sm">
+          {{ confirmation.startLocal }}–{{ confirmation.endLocal }} <span class="text-muted">({{ confirmation.timezone }})</span>
+        </dd>
+      </div>
+    </dl>
+    <p class="mt-4 text-sm">
+      To cancel or change this appointment, contact the shop at least {{ confirmation.cancelNoticeHours }} hours ahead.
+      <a
+        v-if="confirmation.shopPhone"
+        :href="`tel:${confirmation.shopPhone.replace(/[^+\d]/g, '')}`"
+        class="font-semibold text-accent"
+      >Call {{ confirmation.shopPhone }}</a>
+    </p>
+    <p
+      v-if="confirmation.contactInstructions"
+      class="mt-1 text-sm text-muted"
+    >
+      {{ confirmation.contactInstructions }}
+    </p>
+    <p class="mt-1 text-sm text-muted">
+      Keep this reference. It is the quickest way for the shop to find your visit.
+    </p>
     <button
       type="button"
-      class="mt-4 min-h-11 w-full rounded bg-accent px-4 text-white"
+      class="btn-secondary mt-5"
       @click="emit('again')"
     >
-      Book another
+      Book another visit
     </button>
   </div>
 </template>
