@@ -37,9 +37,11 @@ async function save() {
 
 <template>
   <div>
-    <h1 class="mb-3 text-2xl font-semibold">
-      Working hours
-    </h1>
+    <AppPageHeader
+      eyebrow="Schedule"
+      title="Working hours"
+      description="Closed days show as closed on the public timeline. Open days set the length of the day."
+    />
     <Message
       severity="info"
       class="mb-4"
@@ -91,7 +93,7 @@ async function save() {
                   v-model="day.startLocal"
                   type="time"
                   :disabled="day.closed"
-                  class="rounded border border-line bg-white px-3 py-2 disabled:opacity-50"
+                  class="field !w-auto disabled:opacity-50"
                 >
               </template>
             </Column>
@@ -101,7 +103,7 @@ async function save() {
                   v-model="day.endLocal"
                   type="time"
                   :disabled="day.closed"
-                  class="rounded border border-line bg-white px-3 py-2 disabled:opacity-50"
+                  class="field !w-auto disabled:opacity-50"
                 >
               </template>
             </Column>

@@ -12,9 +12,18 @@ const openDays = computed(() => (hours.value?.days ?? []).filter(day => !day.clo
 
 <template>
   <div>
-    <h1 class="mb-3 text-2xl font-semibold">
-      Overview
-    </h1>
+    <AppPageHeader
+      eyebrow="Staff"
+      title="Overview"
+      description="A quick read on the shop as it is set up today."
+    >
+      <NuxtLink
+        to="/app/calendar"
+        class="btn-primary"
+      >
+        Open calendar
+      </NuxtLink>
+    </AppPageHeader>
     <Message
       severity="info"
       class="mb-4"

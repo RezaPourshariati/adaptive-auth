@@ -39,9 +39,11 @@ async function save() {
 
 <template>
   <div>
-    <h1 class="mb-3 text-2xl font-semibold">
-      Business
-    </h1>
+    <AppPageHeader
+      eyebrow="Settings"
+      title="Business"
+      description="Contact details and the cancellation notice shown to customers."
+    />
     <Message
       v-if="error"
       severity="error"

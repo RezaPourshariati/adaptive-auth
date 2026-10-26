@@ -308,9 +308,10 @@ function removeBlock(id: string) {
 
 <template>
   <div>
-    <h1 class="mb-3 text-2xl font-semibold">
-      Calendar
-    </h1>
+    <AppPageHeader
+      eyebrow="Today’s floor"
+      title="Calendar"
+    />
     <p
       v-if="pending && !data"
       class="text-sm text-muted"
@@ -323,7 +324,7 @@ function removeBlock(id: string) {
       </p>
       <button
         type="button"
-        class="min-h-11 rounded border border-line bg-panel px-3"
+        class="btn-secondary"
         @click="refresh()"
       >
         Retry
@@ -350,7 +351,7 @@ function removeBlock(id: string) {
         >
           <button
             type="button"
-            class="min-h-11 w-full rounded border border-dashed border-stone-500 bg-stone-200 px-3 text-left"
+            class="tl-blocked min-h-11 w-full rounded-control border border-dashed border-stone-400 px-3 text-left font-medium"
             @click="openBlock(block)"
           >
             {{ block.title }} · {{ block.startLocal }}–{{ block.endLocal }} · shop-wide

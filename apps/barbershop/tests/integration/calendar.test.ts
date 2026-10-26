@@ -26,6 +26,7 @@ import {
   staffService,
   workingHours,
 } from '../../server/db/schema'
+import * as schema from '../../server/db/schema'
 import { localToInstant } from '../../server/domain/scheduling/time'
 
 function loadDatabaseUrlFromEnvFile() {
@@ -51,7 +52,7 @@ const NOW = localToInstant(DATE, '07:00', TZ)
 
 describeDb('calendar integration', () => {
   const sql = postgres(databaseUrl!)
-  const db = drizzle(sql)
+  const db = drizzle(sql, { schema })
   const shops: string[] = []
 
   beforeAll(async () => {
@@ -266,8 +267,8 @@ describeDb('calendar integration', () => {
     const sqlB = postgres(databaseUrl!)
     try {
       const results = await Promise.allSettled([
-        completeAppointment(drizzle(sqlA), { businessId: shop.id, appointmentId: booked.appointment.id }),
-        cancelAppointment(drizzle(sqlB), { businessId: shop.id, appointmentId: booked.appointment.id }),
+        completeAppointment(drizzle(sqlA, { schema }), { businessId: shop.id, appointmentId: booked.appointment.id }),
+        cancelAppointment(drizzle(sqlB, { schema }), { businessId: shop.id, appointmentId: booked.appointment.id }),
       ])
       expect(results.filter(item => item.status === 'fulfilled')).toHaveLength(1)
       expect(results.filter(item => item.status === 'rejected')).toHaveLength(1)
@@ -293,7 +294,7 @@ describeDb('calendar integration', () => {
     const sqlB = postgres(databaseUrl!)
     try {
       const results = await Promise.allSettled([
-        reserveAppointment(drizzle(sqlA), {
+        reserveAppointment(drizzle(sqlA, { schema }), {
           businessId: shop.id,
           source: 'walk_in',
           guestName: 'Alex Guest',
@@ -302,7 +303,7 @@ describeDb('calendar integration', () => {
           serviceIds: [cut.id],
           staffMemberId: moe.id,
         }),
-        updateCalendarBlock(drizzle(sqlB), {
+        updateCalendarBlock(drizzle(sqlB, { schema }), {
           businessId: shop.id,
           blockId: created.block.id,
           staffMemberId: moe.id,
