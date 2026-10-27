@@ -8,7 +8,11 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readShopBookingContext } from '../../server/application/booking/get-public-booking-context'
 import { availabilityForShop } from '../../server/application/booking/public-availability'
+import { dayTimelineForShop } from '../../server/application/booking/public-day'
+import { daysForShop } from '../../server/application/booking/public-days'
 import { reserveAtShop } from '../../server/application/booking/public-reservation'
+import { checkAvailability } from '../../server/application/scheduling/check-availability'
+import { createCalendarBlock } from '../../server/application/scheduling/create-calendar-block'
 import { reserveAppointment } from '../../server/application/scheduling/reserve-appointment'
 import * as schema from '../../server/db/schema'
 import { localToInstant } from '../../server/domain/scheduling/time'
@@ -234,6 +238,147 @@ describeDb('public booking integration', () => {
     })
     expect(staff.appointment.source).toBe('phone')
     expect(staff.appointment.staffMemberId).toBe(moe.id)
+  })
+
+  it('builds the public day timeline from the engine with busy ranges and no guest details', async () => {
+    const { shop, moe, jamil, cut, beard } = await seedShop()
+    await db.insert(workingHours).values({
+      businessId: shop.id,
+      ownerType: 'staff',
+      staffMemberId: jamil.id,
+      weekday: 1,
+      startLocal: '09:00:00',
+      endLocal: '15:00:00',
+    })
+    await reserveAppointment(db, {
+      businessId: shop.id,
+      serviceIds: [cut.id],
+      staffMemberId: moe.id,
+      source: 'phone',
+      guestName: 'Phone Guest',
+      guestPhone: '6045550101',
+      localDate: DATE,
+      startLocal: '11:00',
+    })
+    await createCalendarBlock(db, {
+      businessId: shop.id,
+      staffMemberId: jamil.id,
+      startAt: localToInstant(DATE, '13:00', TZ),
+      endAt: localToInstant(DATE, '14:00', TZ),
+      title: 'Lunch for Jamil',
+    })
+    await createCalendarBlock(db, {
+      businessId: shop.id,
+      staffMemberId: null,
+      startAt: localToInstant(DATE, '17:00', TZ),
+      endAt: localToInstant(DATE, '19:00', TZ),
+      title: 'Deep clean',
+    })
+
+    const day = await dayTimelineForShop(db, shop.id, { serviceIds: [cut.id], localDate: DATE }, NOW)
+    expect(day.closed).toBe(false)
+    expect(day.shopHours).toEqual({ startLocal: '08:00', endLocal: '19:00' })
+    expect(day.durationMinutes).toBe(40)
+    expect(day.today).toBe(DATE)
+    expect(day.nowLocal).toBe('10:00')
+    expect(day.barbers.map(item => item.name)).toEqual(['Moe', 'Jamil'])
+
+    const moeRow = day.barbers.find(item => item.id === moe.id)!
+    expect(moeRow.hours).toEqual({ startLocal: '08:00', endLocal: '19:00' })
+    expect(moeRow.busy).toEqual([
+      { startLocal: '11:00', endLocal: '11:40', kind: 'booked' },
+      { startLocal: '17:00', endLocal: '19:00', kind: 'blocked' },
+    ])
+    expect(moeRow.starts).not.toContain('09:00')
+    expect(moeRow.starts).toContain('10:20')
+    expect(moeRow.starts).not.toContain('10:30')
+    expect(moeRow.starts).toContain('11:40')
+    expect(moeRow.starts).toContain('16:20')
+    expect(moeRow.starts).not.toContain('16:30')
+
+    const jamilRow = day.barbers.find(item => item.id === jamil.id)!
+    expect(jamilRow.hours).toEqual({ startLocal: '09:00', endLocal: '15:00' })
+    expect(jamilRow.busy).toEqual([
+      { startLocal: '13:00', endLocal: '14:00', kind: 'blocked' },
+      { startLocal: '17:00', endLocal: '19:00', kind: 'blocked' },
+    ])
+    expect(jamilRow.starts[0]).toBe('10:00')
+    expect(jamilRow.starts).toContain('12:20')
+    expect(jamilRow.starts).not.toContain('12:30')
+    expect(jamilRow.starts.at(-1)).toBe('14:20')
+
+    expect(day.anyStarts).toContain('10:30')
+    expect(day.anyStarts).toEqual([...new Set([...moeRow.starts, ...jamilRow.starts])].sort())
+
+    const serialized = JSON.stringify(day)
+    expect(serialized).not.toMatch(/Phone Guest|6045550101|Lunch for Jamil|Deep clean|guestName|guestPhone|title/)
+
+    const beardDay = await dayTimelineForShop(db, shop.id, { serviceIds: [beard.id], localDate: DATE }, NOW)
+    const moeBeard = beardDay.barbers.find(item => item.id === moe.id)!
+    expect(beardDay.durationMinutes).toBe(20)
+    expect(moeBeard.starts).toContain('10:40')
+    expect(moeRow.starts).not.toContain('10:40')
+    expect(beardDay.barbers.map(item => item.name)).toEqual(['Moe'])
+  })
+
+  it('reports closed days and the horizon on the day timeline', async () => {
+    const { shop, cut } = await seedShop()
+    const sunday = await dayTimelineForShop(db, shop.id, { serviceIds: [cut.id], localDate: '2026-09-20' }, NOW)
+    expect(sunday.closed).toBe(true)
+    expect(sunday.shopHours).toBeNull()
+    expect(sunday.nowLocal).toBeNull()
+    expect(sunday.anyStarts).toEqual([])
+    expect(sunday.barbers.every(item => item.starts.length === 0 && item.hours === null)).toBe(true)
+    await expect(dayTimelineForShop(db, shop.id, { serviceIds: [cut.id], localDate: '2026-09-13' }, NOW))
+      .rejects
+      .toMatchObject({ code: 'INVALID_TIME' })
+    await expect(dayTimelineForShop(db, shop.id, { serviceIds: [cut.id], localDate: '2026-10-05' }, NOW))
+      .rejects
+      .toMatchObject({ message: expect.stringMatching(/booking window/) })
+    await expect(dayTimelineForShop(db, shop.id, { serviceIds: [cut.id, cut.id, cut.id], localDate: DATE }, NOW))
+      .rejects
+      .toMatchObject({ code: 'VALIDATION_ERROR' })
+  })
+
+  it('counts distinct bookable starts per date across the whole horizon', async () => {
+    const { shop, moe, jamil, cut, beard } = await seedShop()
+    await reserveAppointment(db, {
+      businessId: shop.id,
+      serviceIds: [cut.id],
+      staffMemberId: moe.id,
+      source: 'walk_in',
+      guestName: 'Walk In',
+      localDate: DATE,
+      startLocal: '12:00',
+    })
+
+    const any = await daysForShop(db, shop.id, { serviceIds: [cut.id] }, NOW)
+    expect(any.horizonDays).toBe(21)
+    expect(any.today).toBe(DATE)
+    expect(any.staffMemberId).toBeNull()
+    expect(any.days).toHaveLength(21)
+    expect(any.days[0]?.date).toBe(DATE)
+    expect(any.days.at(-1)?.date).toBe('2026-10-04')
+    expect(any.days.find(item => item.date === '2026-09-20')).toEqual({ date: '2026-09-20', closed: true, bookableStarts: 0 })
+
+    const engine = await checkAvailability(db, { businessId: shop.id, serviceIds: [cut.id], localDate: DATE }, NOW)
+    const today = any.days.find(item => item.date === DATE)!
+    expect(today.closed).toBe(false)
+    expect(today.bookableStarts).toBe(engine.slots.length)
+
+    const day = await dayTimelineForShop(db, shop.id, { serviceIds: [cut.id], localDate: DATE }, NOW)
+    const distinct = new Set(day.barbers.flatMap(item => item.starts))
+    expect(today.bookableStarts).toBe(distinct.size)
+    expect(day.barbers.reduce((sum, item) => sum + item.starts.length, 0)).toBeGreaterThan(distinct.size)
+
+    const forJamil = await daysForShop(db, shop.id, { serviceIds: [cut.id], staffMemberId: jamil.id }, NOW)
+    expect(forJamil.staffMemberId).toBe(jamil.id)
+    expect(forJamil.days.find(item => item.date === DATE)?.bookableStarts)
+      .toBe(day.barbers.find(item => item.id === jamil.id)!.starts.length)
+
+    await expect(daysForShop(db, shop.id, { serviceIds: [beard.id], staffMemberId: jamil.id }, NOW))
+      .rejects
+      .toMatchObject({ code: 'STAFF_NOT_ELIGIBLE' })
   })
 
   it('returns the existing slot conflict when the chair is already taken', async () => {

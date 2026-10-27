@@ -7,6 +7,7 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadSingleBusiness } from '../../server/application/booking/load-single-business'
 import { business } from '../../server/db/schema'
+import * as schema from '../../server/db/schema'
 
 function loadDatabaseUrlFromEnvFile() {
   if (process.env.BARBERSHOP_TEST_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim())
@@ -36,7 +37,7 @@ describeDb('public business count on an isolated database', () => {
   const dbName = `p4b_count_${Date.now().toString(36)}`
   const admin = postgres(databaseNamed(databaseUrl!, 'postgres'), { max: 1 })
   const appSql = postgres(databaseNamed(databaseUrl!, dbName), { max: 1 })
-  const db = drizzle(appSql)
+  const db = drizzle(appSql, { schema })
   let created = false
 
   beforeAll(async () => {

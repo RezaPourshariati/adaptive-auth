@@ -18,7 +18,7 @@ import { DomainError } from '../server/domain/rules'
 import { localToInstant } from '../server/domain/scheduling/time'
 import { assertPublicBookingRateLimit, resetPublicBookingRateLimit } from '../server/utils/public-booking-rate-limit'
 import { reserveBodySchema } from '../server/validation/config'
-import { publicReserveBodySchema } from '../server/validation/public-booking'
+import { publicDayQuerySchema, publicDaysQuerySchema, publicReserveBodySchema } from '../server/validation/public-booking'
 
 const serviceId = '11111111-1111-4111-8111-111111111111'
 const otherId = '22222222-2222-4222-8222-222222222222'
@@ -95,6 +95,20 @@ describe('public booking schemas', () => {
       startLocal: '10:00',
     })
     expect(parsed.success).toBe(false)
+  })
+
+  it('accepts one service for the day timeline and the date range, and nothing else', () => {
+    expect(publicDayQuerySchema.safeParse({ serviceIds: serviceId, localDate: '2026-09-14' }).success).toBe(true)
+    expect(publicDayQuerySchema.safeParse({ serviceIds: `${serviceId},${otherId}`, localDate: '2026-09-14' }).success).toBe(false)
+    expect(publicDayQuerySchema.safeParse({ serviceIds: serviceId, localDate: '14/09/2026' }).success).toBe(false)
+    expect(publicDayQuerySchema.safeParse({ serviceIds: serviceId })).toMatchObject({ success: false })
+    const days = publicDaysQuerySchema.safeParse({ serviceIds: serviceId, staffMemberId: '', businessId: otherId })
+    expect(days.success).toBe(true)
+    if (days.success) {
+      expect(days.data.staffMemberId).toBeUndefined()
+      expect(days.data).not.toHaveProperty('businessId')
+    }
+    expect(publicDaysQuerySchema.safeParse({ serviceIds: serviceId, staffMemberId: 'moe' }).success).toBe(false)
   })
 })
 
@@ -177,6 +191,30 @@ describe('booking page state', () => {
     })
     expect(draft.serviceId).toBeNull()
     expect(draft.date).toBeNull()
+    expect(draft.step).toBe('service')
+  })
+
+  it('reopens the timeline from a valid deep link and keeps a well-formed time', () => {
+    const draft = draftFromCatalog({
+      services,
+      barbers,
+      today: '2026-09-14',
+      horizonDays: 21,
+      query: { service: serviceId, barber: barberId, date: '2026-09-15', time: '10:30' },
+    })
+    expect(draft.step).toBe('when')
+    expect(draft.barberId).toBe(barberId)
+    expect(draft.date).toBe('2026-09-15')
+    expect(draft.startLocal).toBe('10:30')
+    const noTime = draftFromCatalog({
+      services,
+      barbers,
+      today: '2026-09-14',
+      horizonDays: 21,
+      query: { service: serviceId, barber: 'any', date: '2026-09-15', time: '25:99' },
+    })
+    expect(noTime.startLocal).toBeNull()
+    expect(noTime.barberId).toBe('any')
   })
 
   it('puts only service, barber, date, and confirmation in the url', () => {
@@ -194,6 +232,12 @@ describe('booking page state', () => {
       service: serviceId,
       barber: 'any',
       date: '2026-09-14',
+    })
+    expect(queryFromDraft({ ...emptyDraft(), serviceId, barberId, date: '2026-09-14', startLocal: '10:00', step: 'guest' }, false)).toEqual({
+      service: serviceId,
+      barber: barberId,
+      date: '2026-09-14',
+      time: '10:00',
     })
     expect(queryFromDraft({ ...emptyDraft(), step: 'success' }, true)).toEqual({ confirmed: '1' })
   })

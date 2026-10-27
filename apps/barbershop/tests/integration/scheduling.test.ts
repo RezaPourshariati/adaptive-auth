@@ -20,6 +20,7 @@ import {
   staffService,
   workingHours,
 } from '../../server/db/schema'
+import * as schema from '../../server/db/schema'
 import { DomainError } from '../../server/domain/rules'
 import { rangesOverlap } from '../../server/domain/scheduling/ranges'
 import { localToInstant } from '../../server/domain/scheduling/time'
@@ -48,7 +49,7 @@ const NOW = localToInstant(DATE, '07:00', TZ)
 
 describeDb('scheduling integration', () => {
   const sql = postgres(databaseUrl!)
-  const db = drizzle(sql)
+  const db = drizzle(sql, { schema })
   const shops: string[] = []
 
   beforeAll(async () => {
@@ -315,7 +316,7 @@ describeDb('scheduling integration', () => {
     const sqlB = postgres(databaseUrl!)
     try {
       const results = await Promise.allSettled([
-        reserveAppointment(drizzle(sqlA), {
+        reserveAppointment(drizzle(sqlA, { schema }), {
           businessId: shop.id,
           source: 'online',
           guestName: 'Alex Guest',
@@ -325,7 +326,7 @@ describeDb('scheduling integration', () => {
           serviceIds: [cut.id],
           staffMemberId: moe.id,
         }),
-        createCalendarBlock(drizzle(sqlB), {
+        createCalendarBlock(drizzle(sqlB, { schema }), {
           businessId: shop.id,
           staffMemberId: moe.id,
           startAt: localToInstant(DATE, '10:00', TZ),
@@ -352,7 +353,7 @@ describeDb('scheduling integration', () => {
     const sqlB = postgres(databaseUrl!)
     try {
       const results = await Promise.allSettled([
-        reserveAppointment(drizzle(sqlA), {
+        reserveAppointment(drizzle(sqlA, { schema }), {
           businessId: shop.id,
           source: 'online',
           guestName: 'Alex Guest',
@@ -362,7 +363,7 @@ describeDb('scheduling integration', () => {
           serviceIds: [cut.id],
           staffMemberId: moe.id,
         }),
-        createCalendarBlock(drizzle(sqlB), {
+        createCalendarBlock(drizzle(sqlB, { schema }), {
           businessId: shop.id,
           startAt: localToInstant(DATE, '10:00', TZ),
           endAt: localToInstant(DATE, '11:00', TZ),
