@@ -1,7 +1,7 @@
-import { cancelTimeOff } from '../../../../application/scheduling/time-off'
-import { getDb } from '../../../../db/client'
-import { badRequest, throwDomain } from '../../../../utils/http-error'
-import { requireStaff } from '../../../../utils/staff-auth'
+import { cancelTimeOff } from '#server/application/scheduling/time-off'
+import { getDb } from '#server/db/client'
+import { badRequest, throwDomain } from '#server/utils/http-error'
+import { requireStaff } from '#server/utils/staff-auth'
 
 export default defineEventHandler(async (event) => {
   const user = await requireStaff(event)

@@ -57,13 +57,13 @@ useHead({
           <div class="mt-7 flex flex-wrap gap-3">
             <a
               href="#book"
-              class="btn-primary !min-h-12 !px-6 !text-base"
+              class="btn-primary min-h-12! px-6! text-base!"
             >
               Book an appointment
             </a>
             <a
               href="#services"
-              class="btn-secondary !min-h-12 !px-6 !text-base"
+              class="btn-secondary min-h-12! px-6! text-base!"
             >
               See services
             </a>
@@ -102,7 +102,7 @@ useHead({
           class="relative hidden lg:block"
           aria-hidden="true"
         >
-          <div class="card rotate-[-2deg] p-6">
+          <div class="card -rotate-2 p-6">
             <p class="eyebrow">
               How it works
             </p>
@@ -221,7 +221,7 @@ useHead({
     >
       <div class="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2">
         <div>
-          <p class="eyebrow !text-stone-400">
+          <p class="eyebrow text-stone-400!">
             Visit
           </p>
           <h2 class="mt-2 font-display text-3xl">
@@ -248,7 +248,7 @@ useHead({
           </p>
         </div>
         <div>
-          <p class="eyebrow !text-stone-400">
+          <p class="eyebrow text-stone-400!">
             Hours · {{ openDays }} days a week
           </p>
           <table class="mt-4 w-full text-sm">

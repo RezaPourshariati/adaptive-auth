@@ -72,15 +72,17 @@ async function save() {
 
 <template>
   <div>
-    <div class="mb-4 flex items-center justify-between gap-4">
-      <h1 class="m-0 text-2xl font-semibold">
-        Services
-      </h1>
+    <AppPageHeader
+      eyebrow="Catalog"
+      title="Services"
+      description="What customers can book online, with the duration the timeline uses."
+    >
       <Button
         label="Add service"
+        icon="pi pi-plus"
         @click="startCreate"
       />
-    </div>
+    </AppPageHeader>
     <Message
       severity="info"
       class="mb-4"

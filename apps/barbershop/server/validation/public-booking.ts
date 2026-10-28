@@ -20,6 +20,16 @@ export const publicAvailabilityQuerySchema = z.object({
   staffMemberId: z.string().uuid().optional(),
 })
 
+export const publicDayQuerySchema = z.object({
+  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  serviceIds: oneServiceQuery,
+})
+
+export const publicDaysQuerySchema = z.object({
+  serviceIds: oneServiceQuery,
+  staffMemberId: z.preprocess(blankToUndefined, z.string().uuid().optional()),
+})
+
 export const publicReserveBodySchema = z.object({
   serviceIds: z.array(z.string().uuid()).length(1),
   staffMemberId: z.string().uuid().optional(),

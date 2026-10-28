@@ -79,15 +79,17 @@ async function save() {
 
 <template>
   <div>
-    <div class="mb-4 flex items-center justify-between gap-4">
-      <h1 class="m-0 text-2xl font-semibold">
-        Barbers
-      </h1>
+    <AppPageHeader
+      eyebrow="Team"
+      title="Barbers"
+      description="Active barbers with at least one service appear as rows on the public timeline."
+    >
       <Button
         label="Add barber"
+        icon="pi pi-plus"
         @click="startCreate"
       />
-    </div>
+    </AppPageHeader>
     <Message
       v-if="error"
       severity="error"
