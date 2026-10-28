@@ -28,6 +28,7 @@ export default defineNuxtConfig({
         'Button',
         'Card',
         'Checkbox',
+        'DatePicker',
         'Column',
         'DataTable',
         'InputNumber',

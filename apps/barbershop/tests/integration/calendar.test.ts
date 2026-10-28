@@ -180,7 +180,7 @@ describeDb('calendar integration', () => {
     await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [cut.id] })
     await db.update(staffMember).set({ active: false }).where(eq(staffMember.id, moe.id))
     const day = await getCalendarDay(db, { businessId: shop.id, localDate: DATE, now: NOW })
-    expect(day.staff.some(item => item.id === moe.id && item.active === false)).toBe(true)
+    expect(day.staff.some(item => item.id === moe.id && !item.active)).toBe(true)
   })
 
   it('treats completed as occupying and no-show as free', async () => {

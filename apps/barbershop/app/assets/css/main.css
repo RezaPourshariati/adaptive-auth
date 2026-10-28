@@ -2,13 +2,31 @@
 
 @theme {
   --color-ink: #1c1917;
+  --color-ink-soft: #292524;
   --color-muted: #57534e;
   --color-line: #e7e5e4;
+  --color-line-strong: #d6d3d1;
   --color-paper: #faf7f2;
+  --color-paper-deep: #f1eae0;
   --color-panel: #ffffff;
   --color-accent: #9a3412;
+  --color-accent-deep: #7c2d12;
+  --color-accent-soft: #fbeee6;
   --color-sidebar: #1c1917;
   --color-ok: #166534;
+  --color-ok-soft: #e6f3ea;
+  --color-busy: #e7e5e4;
+  --color-busy-ink: #44403c;
+  --color-warn: #b45309;
+
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+
+  --radius-card: 1.125rem;
+  --radius-control: 0.75rem;
+
+  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 14px 36px -20px rgb(28 25 23 / 0.22);
+  --shadow-pop: 0 24px 56px -24px rgb(28 25 23 / 0.38);
 }
 
 html,
@@ -17,13 +35,108 @@ body {
   min-height: 100%;
   background: var(--color-paper);
   color: var(--color-ink);
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 @layer base {
   a {
     color: inherit;
   }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+
+  ::selection {
+    background: var(--color-accent-soft);
+  }
+}
+
+@layer components {
+  /* Tailwind v4 cannot @apply a component class, so the base rule is shared by selector. */
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold no-underline transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-accent text-white hover:bg-accent-deep;
+  }
+
+  .btn-secondary {
+    @apply border border-line-strong bg-panel text-ink hover:border-ink;
+  }
+
+  .btn-ghost {
+    @apply text-ink hover:bg-paper-deep;
+  }
+
+  .card {
+    @apply rounded-card border border-line bg-panel shadow-card;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-muted;
+  }
+
+  .field {
+    @apply min-h-11 w-full rounded-control border border-line-strong bg-panel px-3 text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-accent;
+  }
+
+  .choice {
+    @apply rounded-card border border-line bg-panel text-left transition-[border-color,box-shadow] duration-150 hover:border-line-strong aria-pressed:border-accent aria-pressed:shadow-[inset_0_0_0_1px_var(--color-accent)];
+  }
+
+  .chip {
+    @apply inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-line-strong bg-panel px-4 text-sm font-medium transition-colors aria-checked:border-accent aria-checked:bg-accent-soft aria-checked:text-accent-deep aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-deep;
+  }
+
+  .notice,
+  .notice-accent {
+    @apply rounded-control border border-line bg-paper-deep px-4 py-3 text-sm;
+  }
+
+  .notice-accent {
+    @apply border-accent/30 bg-accent-soft text-accent-deep;
+  }
+}
+
+/* Public resource timeline */
+.tl-grid {
+  --tl-label: 0px;
+  --tl-col: 2.5rem;
+  --tl-row: 3.25rem;
+  display: grid;
+  min-width: max-content;
+}
+
+@media (min-width: 768px) {
+  .tl-grid {
+    --tl-label: 11rem;
+    --tl-col: 2.75rem;
+    --tl-row: 3.5rem;
+  }
+}
+
+.tl-blocked {
+  background: repeating-linear-gradient(135deg, #e7e5e4 0 6px, #f5f5f4 6px 12px);
+}
+
+.tl-past {
+  background: repeating-linear-gradient(135deg, transparent 0 7px, rgb(28 25 23 / 0.07) 7px 8px);
+}
+
+.tl-off {
+  background: #f5f2ec;
 }
 
 dialog.calendar-sheet {
@@ -44,5 +157,19 @@ dialog.calendar-sheet::backdrop {
     height: 100%;
     max-height: 100%;
     margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

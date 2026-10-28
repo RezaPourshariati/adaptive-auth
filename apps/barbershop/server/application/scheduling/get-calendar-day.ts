@@ -12,6 +12,20 @@ function hm(value: unknown): string {
   return String(value).slice(0, 5)
 }
 
+/** A block that starts before this day, or runs into the next, is drawn only for the part inside the day. */
+function clipBlockToDay(
+  startAt: Date,
+  endAt: Date,
+  bounds: { start: Date, end: Date },
+  timeZone: string,
+): { startLocal: string, endLocal: string } {
+  const start = startAt < bounds.start ? bounds.start : startAt
+  return {
+    startLocal: formatLocalHm(start, timeZone),
+    endLocal: endAt >= bounds.end ? '24:00' : formatLocalHm(endAt, timeZone),
+  }
+}
+
 export async function getCalendarDay(db: DbExecutor, input: GetCalendarDayInput): Promise<CalendarDay> {
   const now = input.now ?? new Date()
   const shop = (await db.select().from(business).where(eq(business.id, input.businessId)).limit(1))[0]
@@ -104,14 +118,17 @@ export async function getCalendarDay(db: DbExecutor, input: GetCalendarDayInput)
           sortOrder: item.sortOrder,
         })),
     })),
-    blocks: blocks.map(row => ({
-      id: row.id,
-      staffMemberId: row.staffMemberId,
-      startAt: row.startAt.toISOString(),
-      endAt: row.endAt.toISOString(),
-      startLocal: formatLocalHm(row.startAt, shop.timezone),
-      endLocal: formatLocalHm(row.endAt, shop.timezone),
-      title: row.title,
-    })),
+    blocks: blocks.map((row) => {
+      const visible = clipBlockToDay(row.startAt, row.endAt, bounds, shop.timezone)
+      return {
+        id: row.id,
+        staffMemberId: row.staffMemberId,
+        startAt: row.startAt.toISOString(),
+        endAt: row.endAt.toISOString(),
+        startLocal: visible.startLocal,
+        endLocal: visible.endLocal,
+        title: row.title,
+      }
+    }),
   }
 }

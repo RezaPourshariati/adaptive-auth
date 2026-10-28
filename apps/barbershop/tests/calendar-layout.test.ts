@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addLocalDays,
   blockSpan,
+  blockTimeLabel,
   defaultFocusedStaffId,
   floorToSlot,
   isSlotAligned,
@@ -24,6 +25,11 @@ describe('calendar presentation', () => {
     })
     expect(sourceLabel('walk_in')).toBe('Walk-in')
     expect(sourceLabel('WAIT')).toBe('WAIT')
+  })
+
+  it('calls a midnight-to-midnight block a full day', () => {
+    expect(blockTimeLabel('00:00', '24:00')).toBe('All day')
+    expect(blockTimeLabel('12:00', '14:00')).toBe('12:00–14:00')
   })
 
   it('sizes columns from the barber count', () => {

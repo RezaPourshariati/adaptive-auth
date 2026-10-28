@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CalendarAppointment, CalendarBlockItem, CalendarStaff } from '~/utils/calendar-types'
-import { sourceLabel } from '~/utils/calendar-layout'
+import { blockTimeLabel, sourceLabel } from '~/utils/calendar-layout'
 
 const props = defineProps<{
   staff: CalendarStaff[]
@@ -73,7 +73,7 @@ function barberName(id: string) {
           class="min-h-11 w-full rounded border border-dashed border-stone-500 bg-stone-200 px-3 py-2 text-left"
           @click="emit('block', block)"
         >
-          <span class="font-medium">{{ block.startLocal }}–{{ block.endLocal }}</span>
+          <span class="font-medium">{{ blockTimeLabel(block.startLocal, block.endLocal) }}</span>
           {{ block.title }}
           <span class="text-muted">· {{ block.staffMemberId ? barberName(block.staffMemberId) : 'Shop-wide' }}</span>
         </button>

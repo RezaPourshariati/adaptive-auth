@@ -14,7 +14,7 @@ Browser
 ## Layers
 
 - `server/api/` — HTTP only. Staff `businessId` comes from the session, never from the client body.
-- `server/application/scheduling/` — `checkAvailability`, `reserveAppointment`, `cancelAppointment`, `completeAppointment`, `markNoShow`, `createCalendarBlock`, `updateCalendarBlock`, `cancelCalendarBlock`, `getCalendarDay`, `pickBarberOrder`. No H3/`createError`.
+- `server/application/scheduling/` — `checkAvailability`, `reserveAppointment`, `cancelAppointment`, `completeAppointment`, `markNoShow`, `createCalendarBlock`, `updateCalendarBlock`, `cancelCalendarBlock`, `getCalendarDay`, `listTimeOff`, `createTimeOff`, `updateTimeOff`, `cancelTimeOff`, `pickBarberOrder`. No H3/`createError`.
 - `server/application/booking/` — public catalog, public date/horizon checks, and a thin wrapper that calls `reserveAppointment` with `source: 'online'`. Staff routes do not use it.
 - `server/domain/scheduling/` — slot grid, hour intersection, timezone, half-open ranges, error helpers.
 - `server/db/` — Drizzle + PostgreSQL.
@@ -30,6 +30,8 @@ Guest contact lives on the appointment (`guest_name`, optional phone/email). The
 `appointment_service` stores historical snapshots: name, duration, price, currency. Later catalog edits do not change booked visits. `end_at = start_at + sum(duration snapshots)`.
 
 `calendar_block` is not a fake appointment. `staff_member_id` null means shop-wide.
+
+Time off reuses that table. A time-off entry is one active block titled `Time off` for a single barber. Full days run from local midnight through the end of the last inclusive date; partial days are a same-day local range. `checkAvailability` already subtracts active blocks, so named-barber and Any Barber reservations both skip that chair. Creating or editing time off refuses when an occupying appointment (`confirmed` or `completed`) overlaps, names those visits, and does not cancel or move them. Public responses still classify the range as `blocked` and do not include the title. The staff calendar clips a multi-day block to the day being viewed (`00:00`–`24:00` when it covers that whole local day).
 
 ## Availability
 

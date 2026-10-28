@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CalendarBlockItem } from '~/utils/calendar-types'
+import { blockTimeLabel } from '~/utils/calendar-layout'
 
 defineProps<{
   block: CalendarBlockItem
@@ -16,8 +17,8 @@ defineProps<{
       v-if="!compact"
       class="truncate text-xs"
     >
-      {{ block.staffMemberId ? 'Blocked' : 'Shop-wide' }}
-      {{ block.startLocal }}–{{ block.endLocal }}
+      {{ block.title === 'Time off' ? 'Time off' : (block.staffMemberId ? 'Blocked' : 'Shop-wide') }}
+      {{ blockTimeLabel(block.startLocal, block.endLocal) }}
     </p>
   </div>
 </template>

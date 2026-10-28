@@ -9,6 +9,7 @@ const links = [
   { to: '/app/services', label: 'Services', icon: 'pi pi-list' },
   { to: '/app/team', label: 'Barbers', icon: 'pi pi-users' },
   { to: '/app/hours', label: 'Hours', icon: 'pi pi-clock' },
+  { to: '/app/time-off', label: 'Time off', icon: 'pi pi-ban' },
   { to: '/app/business', label: 'Business', icon: 'pi pi-building' },
 ]
 

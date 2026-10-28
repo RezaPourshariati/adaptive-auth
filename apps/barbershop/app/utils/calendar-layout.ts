@@ -9,6 +9,12 @@ export const SOURCE_LABELS = {
 
 const SLOT_MINUTES = 10
 
+export function blockTimeLabel(startLocal: string, endLocal: string): string {
+  if (startLocal === '00:00' && endLocal === '24:00')
+    return 'All day'
+  return `${startLocal}–${endLocal}`
+}
+
 export function sourceLabel(source: string): string {
   if (source in SOURCE_LABELS)
     return SOURCE_LABELS[source as keyof typeof SOURCE_LABELS]
