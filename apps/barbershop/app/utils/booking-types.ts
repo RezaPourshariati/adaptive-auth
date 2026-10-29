@@ -121,6 +121,30 @@ export interface PublicConfirmation {
   cancelNoticeHours: number
   contactInstructions: string
   shopPhone: string
+  /** Set only on a booking just created in this browser. Not a query parameter. */
+  managementToken?: string
 }
 
 export const CONFIRMATION_STORAGE_KEY = 'barbershop-public-confirmation'
+
+/** Fields the management page is allowed to show. No guest contact and no appointment id. */
+export interface ManagedBookingView {
+  reference: string
+  status: 'confirmed' | 'completed' | 'cancelled' | 'no_show'
+  staffName: string
+  localDate: string
+  startLocal: string
+  endLocal: string
+  timezone: string
+  services: Array<{
+    serviceName: string
+    durationMinutes: number
+    priceCents: number
+    currency: string
+  }>
+  cancelNoticeHours: number
+  shopPhone: string
+  contactInstructions: string
+  canCancel: boolean
+  cancelBlocked: 'notice' | 'started' | null
+}

@@ -25,13 +25,13 @@ Do not add Express, Fastify, Nest, Redis, or a second API process.
 
 An appointment is always assigned to a real `staff_member`. Status is `confirmed | completed | cancelled | no_show`. Source is `online | phone | walk_in | staff_created`. Walk-in is a source, not a status.
 
-Guest contact lives on the appointment (`guest_name`, optional phone/email). There is no `customer_id` yet.
+Guest contact lives on the appointment (`guest_name`, optional phone/email). There is no `customer_id`. A new online booking also stores `management_token_hash` (SHA-256). The raw token is returned once and is the only guest credential for `POST /api/booking/manage` and `POST /api/booking/manage/cancel`. Staff cancellation does not use the notice window. Guest cancellation is allowed when `start_at >= now + cancel_notice_hours`.
 
 `appointment_service` stores historical snapshots: name, duration, price, currency. Later catalog edits do not change booked visits. `end_at = start_at + sum(duration snapshots)`.
 
 `calendar_block` is not a fake appointment. `staff_member_id` null means shop-wide.
 
-Time off reuses that table. A time-off entry is one active block titled `Time off` for a single barber. Full days run from local midnight through the end of the last inclusive date; partial days are a same-day local range. `checkAvailability` already subtracts active blocks, so named-barber and Any Barber reservations both skip that chair. Creating or editing time off refuses when an occupying appointment (`confirmed` or `completed`) overlaps, names those visits, and does not cancel or move them. Public responses still classify the range as `blocked` and do not include the title. The staff calendar clips a multi-day block to the day being viewed (`00:00`–`24:00` when it covers that whole local day).
+Time off reuses that table. `calendar_block.kind` is `block` or `time_off`. A time-off entry is one active `time_off` block for a single barber, titled `Time off`. Only a staff user with role `owner` can create, edit, or cancel time off. Generic block routes reject that kind and that title. The list stays readable by any signed-in staff member of the same business. Full days run from local midnight through the end of the last inclusive date; partial days are a same-day local range. `checkAvailability` already subtracts active blocks, so named-barber and Any Barber reservations both skip that chair. Creating or editing time off refuses when an occupying appointment (`confirmed` or `completed`) overlaps, names those visits, and does not cancel or move them. Public responses still classify the range as `blocked` and do not include the title. The staff calendar clips a multi-day block to the day being viewed (`00:00`–`24:00` when it covers that whole local day).
 
 ## Availability
 

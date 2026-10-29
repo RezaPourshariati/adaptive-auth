@@ -1,11 +1,11 @@
 import { updateTimeOff } from '#server/application/scheduling/time-off'
 import { getDb } from '#server/db/client'
 import { badRequest, throwDomain } from '#server/utils/http-error'
-import { requireStaff } from '#server/utils/staff-auth'
+import { requireOwner } from '#server/utils/staff-auth'
 import { timeOffBodySchema } from '#server/validation/time-off'
 
 export default defineEventHandler(async (event) => {
-  const user = await requireStaff(event)
+  const user = await requireOwner(event)
   const id = getRouterParam(event, 'id')
   if (!id)
     badRequest('Time off id is required.')
