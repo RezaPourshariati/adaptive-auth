@@ -19,6 +19,11 @@ const STATUS_BY_CODE: Record<string, number> = {
   APPOINTMENT_ALREADY_CANCELLED: 409,
   CALENDAR_BLOCK_ALREADY_CANCELLED: 409,
   INVALID_APPOINTMENT: 409,
+  FORBIDDEN: 403,
+  TIME_OFF_FORBIDDEN: 403,
+  MANAGE_NOT_FOUND: 404,
+  MANAGE_NOTICE: 409,
+  MANAGE_CLOSED: 409,
 }
 
 export function throwDomain(error: unknown): never {
@@ -38,6 +43,10 @@ export function badRequest(message: string, code = 'BAD_REQUEST'): never {
 
 export function unauthorized(message = 'Please sign in.'): never {
   throw createError({ statusCode: 401, statusMessage: message })
+}
+
+export function forbidden(message = 'You cannot do that.'): never {
+  throw createError({ statusCode: 403, statusMessage: message, data: { code: 'FORBIDDEN' } })
 }
 
 export function notFound(message = 'Not found.'): never {

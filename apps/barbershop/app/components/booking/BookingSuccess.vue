@@ -1,15 +1,36 @@
 <script setup lang="ts">
 import type { PublicConfirmation } from '~/utils/booking-types'
 import { formatPrice } from '~/utils/booking-state'
+import { managementHref } from '~/utils/manage-link'
 import { longDateLabel } from '~/utils/timeline-layout'
 
-defineProps<{
+const props = defineProps<{
   confirmation: PublicConfirmation
 }>()
 
 const emit = defineEmits<{
   again: []
 }>()
+
+const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
+const manageLink = computed(() => {
+  const token = props.confirmation.managementToken
+  if (!token || !import.meta.client)
+    return ''
+  return managementHref(window.location.origin, token)
+})
+
+async function copyLink() {
+  if (!manageLink.value)
+    return
+  try {
+    await navigator.clipboard.writeText(manageLink.value)
+    copyState.value = 'copied'
+  }
+  catch {
+    copyState.value = 'failed'
+  }
+}
 </script>
 
 <template>
@@ -64,6 +85,37 @@ const emit = defineEmits<{
         </dd>
       </div>
     </dl>
+    <div
+      v-if="confirmation.managementToken"
+      class="mt-4 rounded-card border border-line p-4"
+      data-testid="book-manage-link"
+    >
+      <p class="font-medium">
+        Your cancellation link
+      </p>
+      <p class="mt-1 text-sm text-muted">
+        Save this link if you want to cancel online later. It stays in this browser until you close the tab, and it is not sent by email or text.
+      </p>
+      <p
+        v-if="manageLink"
+        class="mt-3 break-all font-mono text-sm"
+      >
+        {{ manageLink }}
+      </p>
+      <button
+        type="button"
+        class="btn-secondary mt-3"
+        @click="copyLink"
+      >
+        {{ copyState === 'copied' ? 'Copied' : 'Copy link' }}
+      </button>
+      <p
+        v-if="copyState === 'failed'"
+        class="mt-2 text-sm"
+      >
+        Copy didn’t work. Select the link above and copy it yourself.
+      </p>
+    </div>
     <p class="mt-4 text-sm">
       To cancel or change this appointment, contact the shop at least {{ confirmation.cancelNoticeHours }} hours ahead.
       <a

@@ -5,6 +5,7 @@ import { calendarBlock, staffMember } from '../../db/schema'
 import { assertName } from '../../domain/rules'
 import { isPostgresExclusionViolation, schedulingError } from '../../domain/scheduling/errors'
 import { rangesOverlap } from '../../domain/scheduling/ranges'
+import { assertOrdinaryBlockTitle } from './block-kind'
 import { hasOccupyingConflict, loadActiveBlocks, loadOccupyingAppointments } from './occupancy'
 
 function asDate(value: Date | string, label: string): Date {
@@ -20,6 +21,7 @@ export async function createCalendarBlock(db: DbExecutor, input: CreateCalendarB
   if (endAt <= startAt)
     schedulingError('INVALID_TIME', 'Block end must be after start.')
   const title = assertName(input.title)
+  assertOrdinaryBlockTitle(title)
   const range = { start: startAt, end: endAt }
 
   try {
@@ -56,6 +58,7 @@ export async function createCalendarBlock(db: DbExecutor, input: CreateCalendarB
         startAt,
         endAt,
         title,
+        kind: 'block',
       }).returning()
       return { block: created! }
     })
