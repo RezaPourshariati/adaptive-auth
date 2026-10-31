@@ -31,6 +31,7 @@ export const appointmentSourceEnum = pgEnum('appointment_source', [
   'walk_in',
   'staff_created',
 ])
+export const calendarBlockKindEnum = pgEnum('calendar_block_kind', ['block', 'time_off'])
 
 export const business = pgTable('business', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -156,6 +157,8 @@ export const appointment = pgTable('appointment', {
   guestPhone: text('guest_phone'),
   guestEmail: text('guest_email'),
   notes: text('notes'),
+  /** SHA-256 hex of the guest management token. Null for visits booked before tokens, and for non-online visits. */
+  managementTokenHash: text('management_token_hash'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, table => [
@@ -170,6 +173,7 @@ export const appointment = pgTable('appointment', {
   index('appointment_business_start').on(table.businessId, table.startAt),
   index('appointment_staff_start').on(table.staffMemberId, table.startAt),
   index('appointment_business_status_start').on(table.businessId, table.status, table.startAt),
+  uniqueIndex('appointment_management_token_hash').on(table.managementTokenHash),
 ])
 
 export const appointmentService = pgTable('appointment_service', {
@@ -206,6 +210,7 @@ export const calendarBlock = pgTable('calendar_block', {
   startAt: timestamp('start_at', { withTimezone: true }).notNull(),
   endAt: timestamp('end_at', { withTimezone: true }).notNull(),
   title: text('title').notNull(),
+  kind: calendarBlockKindEnum('kind').notNull().default('block'),
   cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

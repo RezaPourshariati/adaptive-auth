@@ -20,6 +20,8 @@ interface TimeOffEntry {
   endLocal: string | null
 }
 
+const { data: me } = await useFetch<{ user: { role: string } }>('/api/staff/me')
+const isOwner = computed(() => me.value?.user.role === 'owner')
 const { data: teamData } = await useFetch<{ staff: StaffRow[] }>('/api/staff/team')
 const { data: timeOff, refresh } = await useFetch<{ timezone: string, entries: TimeOffEntry[] }>('/api/staff/time-off')
 
@@ -174,7 +176,20 @@ function entryLabel(entry: TimeOffEntry): string {
     </Message>
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+      <aside
+        v-if="me && !isOwner"
+        class="card p-5"
+        data-testid="time-off-readonly"
+      >
+        <p class="font-medium">
+          Only an Admin can add or change time off.
+        </p>
+        <p class="mt-2 text-sm text-muted">
+          You can still see what is scheduled. Ordinary calendar blocks, such as a lunch break, stay on the calendar.
+        </p>
+      </aside>
       <form
+        v-else
         class="card grid gap-4 p-5"
         data-testid="time-off-form"
         @submit.prevent="save"
@@ -323,7 +338,10 @@ function entryLabel(entry: TimeOffEntry): string {
             <p class="text-sm text-muted">
               {{ entryLabel(entry) }}
             </p>
-            <div class="mt-3 flex flex-wrap gap-2">
+            <div
+              v-if="isOwner"
+              class="mt-3 flex flex-wrap gap-2"
+            >
               <button
                 type="button"
                 class="btn-secondary"

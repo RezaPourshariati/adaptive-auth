@@ -121,6 +121,7 @@ describe('public booking rate limit', () => {
     expect(() => assertPublicBookingRateLimit('203.0.113.8', start + 8)).toThrow(DomainError)
     expect(() => assertPublicBookingRateLimit('203.0.113.9', start + 8)).not.toThrow()
     expect(() => assertPublicBookingRateLimit('203.0.113.8', start + 10 * 60 * 1000 + 9)).not.toThrow()
+    expect(() => assertPublicBookingRateLimit('203.0.113.8', start + 8, 'manage')).not.toThrow()
     resetPublicBookingRateLimit()
   })
 

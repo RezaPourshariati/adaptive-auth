@@ -1,6 +1,7 @@
 import type { DbExecutor } from '../types'
 import { and, eq } from 'drizzle-orm'
 import { business, staffMember } from '../../db/schema'
+import { hashManagementToken, newManagementToken } from '../../domain/booking/management-token'
 import { schedulingError } from '../../domain/scheduling/errors'
 import { formatLocalDate, formatLocalHm } from '../../domain/scheduling/time'
 import { reserveAppointment } from '../scheduling/reserve-appointment'
@@ -41,6 +42,8 @@ export interface PublicReservation {
   cancelNoticeHours: number
   contactInstructions: string
   shopPhone: string
+  /** Present once, on the booking that was just created. Absent for older confirmations. */
+  managementToken?: string
 }
 
 export function bookingReference(appointmentId: string): string {
@@ -69,6 +72,10 @@ export async function reserveAtShop(
   assertPublicBookingDate(shop.timezone, input.localDate, now)
   assertPublicStartNotPast(shop.timezone, input.localDate, input.startLocal, now)
 
+  const managementToken = newManagementToken()
+  const managementTokenHash = hashManagementToken(managementToken)
+  if (!managementTokenHash)
+    schedulingError('INVALID_TIME', 'Could not issue a management link.')
   const created = await reserveAppointment(db, {
     businessId: shop.id,
     serviceIds: input.serviceIds,
@@ -80,6 +87,7 @@ export async function reserveAtShop(
     notes: input.notes,
     localDate: input.localDate,
     startLocal: input.startLocal,
+    managementTokenHash,
   })
   const barber = (await db.select({ name: staffMember.name }).from(staffMember).where(and(
     eq(staffMember.id, created.appointment.staffMemberId),
@@ -114,5 +122,6 @@ export async function reserveAtShop(
     cancelNoticeHours: shop.cancelNoticeHours,
     contactInstructions: shop.contactInstructions,
     shopPhone: shop.phone,
+    managementToken,
   }
 }

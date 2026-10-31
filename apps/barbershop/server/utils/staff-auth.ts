@@ -2,7 +2,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { staffSession, staffUser } from '../db/schema'
-import { unauthorized } from './http-error'
+import { assertOwnerRole } from '../domain/staff-access'
+import { forbidden, unauthorized } from './http-error'
 
 export const STAFF_COOKIE = 'staff_session'
 const SESSION_HOURS = 12
@@ -48,4 +49,18 @@ export async function requireStaff(event: Parameters<typeof getCookie>[0]) {
     role: row.role,
     businessId: row.businessId,
   }
+}
+
+/** Admin-equivalent. Manager and barber sessions are rejected with 403. */
+export async function requireOwner(event: Parameters<typeof getCookie>[0]) {
+  const user = await requireStaff(event)
+  try {
+    assertOwnerRole(user.role)
+  }
+  catch (error) {
+    if (error instanceof Error)
+      forbidden(error.message)
+    throw error
+  }
+  return user
 }

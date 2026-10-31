@@ -15,6 +15,7 @@ import { checkAvailability } from '../../server/application/scheduling/check-ava
 import { createCalendarBlock } from '../../server/application/scheduling/create-calendar-block'
 import { reserveAppointment } from '../../server/application/scheduling/reserve-appointment'
 import * as schema from '../../server/db/schema'
+import { hashManagementToken } from '../../server/domain/booking/management-token'
 import { localToInstant } from '../../server/domain/scheduling/time'
 
 const {
@@ -192,6 +193,8 @@ describeDb('public booking integration', () => {
     expect(result).not.toHaveProperty('guestPhone')
     expect(result).not.toHaveProperty('guestEmail')
     expect(result).not.toHaveProperty('notes')
+    expect(result.managementToken).toMatch(/^[\w-]{43}$/)
+    expect(result).not.toHaveProperty('managementTokenHash')
     expect(result.startLocal).toBe('11:00')
     expect(result.endLocal).toBe('11:40')
 
@@ -200,6 +203,8 @@ describeDb('public booking integration', () => {
     expect(row?.guestPhone).toBe('6045550100')
     expect(row?.guestEmail).toBe('ada@guest.example')
     expect(row?.notes).toBe('Fade on the sides')
+    expect(row?.managementTokenHash).toBe(hashManagementToken(result.managementToken!))
+    expect(row?.managementTokenHash).not.toContain(result.managementToken!)
     expect(row?.staffMemberId).toBe(result.staffMemberId)
   })
 

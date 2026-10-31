@@ -36,6 +36,8 @@ export interface ReserveAppointmentInput {
   startAt?: Date | string
   localDate?: string
   startLocal?: string
+  /** Set only for a new online booking. Never returned on the appointment object. */
+  managementTokenHash?: string | null
 }
 
 export interface CancelAppointmentInput {

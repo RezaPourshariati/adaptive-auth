@@ -108,14 +108,16 @@ export async function reserveAppointment(db: DbExecutor, input: ReserveAppointme
           guestPhone: input.guestPhone?.trim() || null,
           guestEmail: input.guestEmail?.trim() || null,
           notes: input.notes?.trim() || null,
+          managementTokenHash: input.managementTokenHash ?? null,
         }).returning()
         await tx.insert(appointmentService).values(snapshots.map(item => ({
           ...item,
           appointmentId: created!.id,
           businessId: shop.id,
         })))
+        const { managementTokenHash: _hidden, ...saved } = created!
         return {
-          appointment: created!,
+          appointment: saved,
           services: snapshots,
         }
       }

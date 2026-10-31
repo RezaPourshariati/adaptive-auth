@@ -87,7 +87,7 @@ export async function listTimeOff(db: DbExecutor, businessId: string) {
     eq(calendarBlock.staffMemberId, staffMember.id),
   ).where(and(
     eq(calendarBlock.businessId, businessId),
-    eq(calendarBlock.title, TIME_OFF_TITLE),
+    eq(calendarBlock.kind, 'time_off'),
     isNull(calendarBlock.cancelledAt),
     isNotNull(calendarBlock.staffMemberId),
   )).orderBy(asc(calendarBlock.startAt), asc(staffMember.name))
@@ -121,6 +121,7 @@ export async function createTimeOff(db: DbExecutor, input: TimeOffWriteInput) {
         startAt: range.startAt,
         endAt: range.endAt,
         title: TIME_OFF_TITLE,
+        kind: 'time_off',
       }).returning()
       return {
         entry: describeTimeOff({
@@ -154,6 +155,7 @@ export async function updateTimeOff(db: DbExecutor, input: TimeOffWriteInput & {
         startAt: range.startAt,
         endAt: range.endAt,
         title: TIME_OFF_TITLE,
+        kind: 'time_off',
         updatedAt: new Date(),
       }).where(eq(calendarBlock.id, current.id)).returning()
       return {
@@ -190,7 +192,7 @@ async function loadTimeOffRow(db: DbExecutor, businessId: string, timeOffId: str
     eq(calendarBlock.id, timeOffId),
     eq(calendarBlock.businessId, businessId),
   )).limit(1))[0]
-  if (!current || current.title !== TIME_OFF_TITLE || !current.staffMemberId)
+  if (!current || current.kind !== 'time_off' || !current.staffMemberId)
     schedulingError('CALENDAR_BLOCK_NOT_FOUND', 'Time off entry not found.')
   if (current.cancelledAt)
     schedulingError('CALENDAR_BLOCK_ALREADY_CANCELLED', 'Time off is already removed.')

@@ -5,6 +5,7 @@ import { calendarBlock, staffMember } from '../../db/schema'
 import { assertName } from '../../domain/rules'
 import { isPostgresExclusionViolation, schedulingError } from '../../domain/scheduling/errors'
 import { rangesOverlap } from '../../domain/scheduling/ranges'
+import { assertOrdinaryBlockKind, assertOrdinaryBlockTitle } from './block-kind'
 import { hasOccupyingConflict, loadOccupyingAppointments } from './occupancy'
 
 function asDate(value: Date | string, label: string): Date {
@@ -20,6 +21,7 @@ export async function updateCalendarBlock(db: DbExecutor, input: UpdateCalendarB
   if (endAt <= startAt)
     schedulingError('INVALID_TIME', 'Block end must be after start.')
   const title = assertName(input.title)
+  assertOrdinaryBlockTitle(title)
   const staffMemberId = input.staffMemberId ?? null
   const range = { start: startAt, end: endAt }
 
@@ -35,6 +37,7 @@ export async function updateCalendarBlock(db: DbExecutor, input: UpdateCalendarB
         schedulingError('CALENDAR_BLOCK_NOT_FOUND', 'Calendar block not found.')
       if (current.cancelledAt)
         schedulingError('CALENDAR_BLOCK_ALREADY_CANCELLED', 'Calendar block is already cancelled.')
+      assertOrdinaryBlockKind(current.kind)
 
       if (staffMemberId) {
         await tx.execute(sql`select id from staff_member where id = ${staffMemberId} for update`)
