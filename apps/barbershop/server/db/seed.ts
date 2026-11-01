@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { assertSeedDatabaseTarget } from './database-target'
 import { hashPassword } from './password'
 import {
   business,
@@ -24,6 +25,8 @@ async function main() {
   const url = process.env.DATABASE_URL?.trim()
   if (!url)
     throw new Error('DATABASE_URL is required to seed.')
+
+  assertSeedDatabaseTarget(url)
 
   const { email, password, usedDevelopmentDefaults } = resolveSeedOwnerCredentials()
   const client = postgres(url)
