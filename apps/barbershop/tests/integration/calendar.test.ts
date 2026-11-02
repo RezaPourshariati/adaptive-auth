@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
@@ -28,30 +27,15 @@ import {
 } from '../../server/db/schema'
 import * as schema from '../../server/db/schema'
 import { localToInstant } from '../../server/domain/scheduling/time'
+import { requireIntegrationTestDatabaseUrl } from './test-database'
 
-function loadDatabaseUrlFromEnvFile() {
-  if (process.env.BARBERSHOP_TEST_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim())
-    return
-  const envPath = join(dirname(fileURLToPath(import.meta.url)), '../../.env')
-  if (!existsSync(envPath))
-    return
-  const line = readFileSync(envPath, 'utf8').split(/\r?\n/).find(item => item.startsWith('DATABASE_URL='))
-  if (line)
-    process.env.DATABASE_URL = line.slice('DATABASE_URL='.length).trim()
-}
-
-loadDatabaseUrlFromEnvFile()
-
-const databaseUrl = process.env.BARBERSHOP_TEST_DATABASE_URL?.trim()
-  || process.env.DATABASE_URL?.trim()
-
-const describeDb = describe.skipIf(!databaseUrl)
+const databaseUrl = requireIntegrationTestDatabaseUrl()
 const TZ = 'America/Vancouver'
 const DATE = '2026-09-14'
 const NOW = localToInstant(DATE, '07:00', TZ)
 
-describeDb('calendar integration', () => {
-  const sql = postgres(databaseUrl!)
+describe('calendar integration', () => {
+  const sql = postgres(databaseUrl)
   const db = drizzle(sql, { schema })
   const shops: string[] = []
 
@@ -263,8 +247,8 @@ describeDb('calendar integration', () => {
   it('lets only one of concurrent complete and cancel win', async () => {
     const { shop, moe, cut } = await seedShop()
     const booked = await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [cut.id] })
-    const sqlA = postgres(databaseUrl!)
-    const sqlB = postgres(databaseUrl!)
+    const sqlA = postgres(databaseUrl)
+    const sqlB = postgres(databaseUrl)
     try {
       const results = await Promise.allSettled([
         completeAppointment(drizzle(sqlA, { schema }), { businessId: shop.id, appointmentId: booked.appointment.id }),
@@ -290,8 +274,8 @@ describeDb('calendar integration', () => {
       startAt: localToInstant(DATE, '12:00', TZ),
       endAt: localToInstant(DATE, '13:00', TZ),
     })
-    const sqlA = postgres(databaseUrl!)
-    const sqlB = postgres(databaseUrl!)
+    const sqlA = postgres(databaseUrl)
+    const sqlB = postgres(databaseUrl)
     try {
       const results = await Promise.allSettled([
         reserveAppointment(drizzle(sqlA, { schema }), {

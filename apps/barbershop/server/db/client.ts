@@ -5,8 +5,18 @@ import * as schema from './schema'
 
 let sql: ReturnType<typeof postgres> | null = null
 
+function resolveConfiguredUrl(): string | null {
+  try {
+    return readDatabaseUrl()
+  }
+  catch (error) {
+    const message = error instanceof Error ? error.message : 'Database URL is not allowed.'
+    throw createError({ statusCode: 503, statusMessage: message })
+  }
+}
+
 export function getSql(): ReturnType<typeof postgres> | null {
-  const url = readDatabaseUrl()
+  const url = resolveConfiguredUrl()
   if (!url)
     return null
   if (!sql)
@@ -29,7 +39,13 @@ export function requireSql() {
 }
 
 export async function pingDatabase(): Promise<'up' | 'down' | 'unconfigured'> {
-  const client = getSql()
+  let client: ReturnType<typeof postgres> | null
+  try {
+    client = getSql()
+  }
+  catch {
+    return 'down'
+  }
   if (!client)
     return 'unconfigured'
   try {

@@ -27,16 +27,11 @@ describe('public business count on an isolated database', () => {
   beforeAll(async () => {
     const name = requireTemporaryTestDatabaseName(dbName)
     await admin.unsafe(`CREATE DATABASE ${name}`)
+    // Set before migrate so afterAll still drops this DB if migrate fails.
     createdName = name
-    try {
-      await migrate(db, {
-        migrationsFolder: join(dirname(fileURLToPath(import.meta.url)), '../../drizzle'),
-      })
-    }
-    catch (error) {
-      // Leave createdName set so afterAll still drops this exact database.
-      throw error
-    }
+    await migrate(db, {
+      migrationsFolder: join(dirname(fileURLToPath(import.meta.url)), '../../drizzle'),
+    })
   })
 
   afterAll(async () => {

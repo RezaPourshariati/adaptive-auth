@@ -1,9 +1,9 @@
-import { cancelManagedBooking } from '../../../application/booking/manage-booking'
-import { getDb } from '../../../db/client'
-import { DomainError } from '../../../domain/rules'
-import { throwDomain } from '../../../utils/http-error'
-import { assertPublicBookingRateLimit } from '../../../utils/public-booking-rate-limit'
-import { manageTokenBodySchema } from '../../../validation/public-booking'
+import { cancelManagedBooking } from '#server/application/booking/manage-booking'
+import { getDb } from '#server/db/client'
+import { DomainError } from '#server/domain/rules'
+import { throwDomain } from '#server/utils/http-error'
+import { assertPublicBookingRateLimit } from '#server/utils/public-booking-rate-limit'
+import { manageTokenBodySchema } from '#server/validation/public-booking'
 
 export default defineEventHandler(async (event) => {
   const parsed = manageTokenBodySchema.safeParse(await readBody(event))
