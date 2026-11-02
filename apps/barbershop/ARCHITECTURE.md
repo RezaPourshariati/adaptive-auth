@@ -91,8 +91,20 @@ Invariants: no overlapping occupying appointments, `end > start`, snapshots, sam
 
 `DomainError` codes such as `SLOT_UNAVAILABLE`, `OUTSIDE_WORKING_HOURS`, `STAFF_NOT_ELIGIBLE`. Nitro maps 404/409/400.
 
+## Databases
+
+Three logical environments on one local Postgres (names matter):
+
+- **Development** — `barbershop_dev` via `DATABASE_URL` on a local host only. App runtime (`readDatabaseUrl` / `getSql`), `db:migrate:dev`, and `db:seed` all refuse every other name and any remote host.
+- **Test** — `barbershop_test` via `BARBERSHOP_TEST_DATABASE_URL` only. Integration tests and `db:migrate:test`. Local hosts only (`localhost`, `127.0.0.1`, `::1`).
+- **Production** — `barbershop_prod` is planning-only. Never configure production credentials in this repo.
+
+The legacy database name `barbershop` is a preserved reference/rollback copy, not an application target. Shared validation lives in `server/db/database-target.ts` (postgres protocols only, exact `/dbname` pathname, loopback-normalized identity checks). Unguarded `db:migrate` is refused; use the role-specific scripts.
+
+**Unsupported:** invoking `drizzle-kit migrate` directly. It uses `drizzle.config.ts` → raw `DATABASE_URL` and bypasses these guards. Official commands are `db:migrate:dev` and `db:migrate:test` only.
+
 ## Tests
 
-Unit tests cover slots, hours, DST, Any Barber order, and the Nitro-free boundary.
+Unit tests (`pnpm test` / `test:unit`) cover slots, hours, DST, Any Barber order, database-target guards, and the Nitro-free boundary. They do not require PostgreSQL.
 
-Integration tests need PostgreSQL (`DATABASE_URL` or `BARBERSHOP_TEST_DATABASE_URL`) and are skipped when it is unset. They must not be treated as passing without a database.
+Integration tests (`pnpm test:integration`) require `.env.test` with `BARBERSHOP_TEST_DATABASE_URL` pointing at `barbershop_test`. They never fall back to `DATABASE_URL` or `.env`. A Vitest global setup fails closed before any integration file can migrate or write. Temporary throwaway databases must match `barbershop_test_count_<id>`.

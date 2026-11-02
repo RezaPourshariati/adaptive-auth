@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
@@ -20,32 +19,18 @@ import { updateCalendarBlock } from '../../server/application/scheduling/update-
 import * as schema from '../../server/db/schema'
 import { hashManagementToken } from '../../server/domain/booking/management-token'
 import { localToInstant } from '../../server/domain/scheduling/time'
+import { requireIntegrationTestDatabaseUrl } from './test-database'
 
 const { appointment, appointmentService, business, calendarBlock, service, staffMember, staffService, workingHours } = schema
 
-function loadDatabaseUrlFromEnvFile() {
-  if (process.env.BARBERSHOP_TEST_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim())
-    return
-  const envPath = join(dirname(fileURLToPath(import.meta.url)), '../../.env')
-  if (!existsSync(envPath))
-    return
-  const line = readFileSync(envPath, 'utf8').split(/\r?\n/).find(item => item.startsWith('DATABASE_URL='))
-  if (line)
-    process.env.DATABASE_URL = line.slice('DATABASE_URL='.length).trim()
-}
-
-loadDatabaseUrlFromEnvFile()
-
-const databaseUrl = process.env.BARBERSHOP_TEST_DATABASE_URL?.trim()
-  || process.env.DATABASE_URL?.trim()
-const describeDb = describe.skipIf(!databaseUrl)
+const databaseUrl = requireIntegrationTestDatabaseUrl()
 
 const TZ = 'America/Vancouver'
 const DATE = '2026-11-10'
 const NOW = localToInstant(DATE, '08:00', TZ)
 
-describeDb('phase 5a time off authority and guest management', () => {
-  const sql = postgres(databaseUrl!)
+describe('phase 5a time off authority and guest management', () => {
+  const sql = postgres(databaseUrl)
   const db = drizzle(sql, { schema })
   const shops: string[] = []
 
@@ -239,8 +224,8 @@ describeDb('phase 5a time off authority and guest management', () => {
     const { shop, cut } = await seedShop('Race Shop')
     const booked = await bookOnline(shop.id, cut.id, '11:00')
     const edge = new Date(localToInstant(DATE, '11:00', TZ).getTime() - 4 * 60 * 60 * 1000)
-    const sqlA = postgres(databaseUrl!)
-    const sqlB = postgres(databaseUrl!)
+    const sqlA = postgres(databaseUrl)
+    const sqlB = postgres(databaseUrl)
     try {
       const dbA = drizzle(sqlA, { schema })
       const dbB = drizzle(sqlB, { schema })

@@ -2,5 +2,7 @@
 .output
 .data
 .env
+.env.test
 dist
 node_modules
+backups/
