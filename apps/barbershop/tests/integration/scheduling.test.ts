@@ -43,9 +43,33 @@ describe('scheduling integration', () => {
   })
 
   afterAll(async () => {
-    for (const id of shops)
-      await destroyShop(id)
-    await sql.end()
+    let cleanupError: unknown
+    let endError: unknown
+    try {
+      for (const id of shops)
+        await destroyShop(id)
+    }
+    catch (error) {
+      cleanupError = error
+    }
+    finally {
+      try {
+        await sql.end({ timeout: 5 })
+      }
+      catch (error) {
+        endError = error
+      }
+    }
+    if (cleanupError && endError) {
+      throw new AggregateError(
+        [cleanupError, endError],
+        'Integration shop cleanup and connection shutdown failed',
+      )
+    }
+    if (cleanupError)
+      throw cleanupError
+    if (endError)
+      throw endError
   })
 
   async function destroyShop(id: string) {

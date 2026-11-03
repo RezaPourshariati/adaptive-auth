@@ -1,8 +1,7 @@
 import { describe, it } from 'vitest'
 
-const databaseUrl = process.env.DATABASE_URL?.trim()
-
-describe.skipIf(!databaseUrl)('postgresql constraint behavior', () => {
-  // Requires a migrated database. This file is skipped when DATABASE_URL is unset.
-  it.todo('documents PostgreSQL constraint behavior against a migrated database')
+describe('postgresql constraint behavior', () => {
+  // Documented for a future dedicated integration case under tests/integration/.
+  // Kept as a unit-suite todo so it never touches DATABASE_URL or any live database.
+  it.todo('documents PostgreSQL constraint behavior against a migrated barbershop_test database')
 })

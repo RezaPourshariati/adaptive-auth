@@ -16,9 +16,9 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for the Nitro-as-adapter rule.
 
 The original `barbershop` database is a **preserved reference / rollback copy**. It is not an application target. The app runtime, migrations, seed, and integration tests all refuse it.
 
-Development and Test commands require a **local** PostgreSQL host (`localhost`, `127.0.0.1`, or `::1`).
+Development and Test commands require a **local** PostgreSQL host (`localhost`, `127.0.0.1`, or `::1`) on port **`5432`**.
 
-Integration tests never fall back to `DATABASE_URL` or `.env`. They require `.env.test` with `BARBERSHOP_TEST_DATABASE_URL` pointing at `barbershop_test` on a local host.
+Integration tests never fall back to `DATABASE_URL` or `.env`. They require `.env.test` with `BARBERSHOP_TEST_DATABASE_URL` pointing at `barbershop_test` on a local host and port `5432`.
 
 ## Local setup
 
