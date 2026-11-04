@@ -78,6 +78,6 @@ describe('public business count on an isolated database', () => {
       country: 'Canada',
       contactInstructions: 'Call the shop.',
     })
-    await expect(loadSingleBusiness(db)).rejects.toMatchObject({ code: 'BUSINESS_NOT_CONFIGURED' })
+    await expect(loadSingleBusiness(db)).rejects.toMatchObject({ code: 'BUSINESS_AMBIGUOUS' })
   })
 })

@@ -95,11 +95,11 @@ Invariants: no overlapping occupying appointments, `end > start`, snapshots, sam
 
 Three logical environments on one local Postgres (names matter):
 
-- **Development** — `barbershop_dev` via `DATABASE_URL` on a local host only. App runtime (`readDatabaseUrl` / `getSql`), `db:migrate:dev`, and `db:seed` all refuse every other name and any remote host.
-- **Test** — `barbershop_test` via `BARBERSHOP_TEST_DATABASE_URL` only. Integration tests and `db:migrate:test`. Local hosts only (`localhost`, `127.0.0.1`, `::1`).
+- **Development** — `barbershop_dev` via `DATABASE_URL` on a local host and port `5432` only. App runtime (`readDatabaseUrl` / `getSql`), `db:migrate:dev`, and `db:seed` all refuse every other name, remote hosts, and non-5432 ports.
+- **Test** — `barbershop_test` via `BARBERSHOP_TEST_DATABASE_URL` only. Integration tests and `db:migrate:test`. Local hosts only (`localhost`, `127.0.0.1`, `::1`) on port `5432`.
 - **Production** — `barbershop_prod` is planning-only. Never configure production credentials in this repo.
 
-The legacy database name `barbershop` is a preserved reference/rollback copy, not an application target. Shared validation lives in `server/db/database-target.ts` (postgres protocols only, exact `/dbname` pathname, loopback-normalized identity checks). Unguarded `db:migrate` is refused; use the role-specific scripts.
+The legacy database name `barbershop` is a preserved reference/rollback copy, not an application target. Shared validation lives in `server/db/database-target.ts` (postgres protocols only, exact `/dbname` pathname, local port `5432`, loopback-normalized identity checks). Unguarded `db:migrate` is refused; use the role-specific scripts.
 
 **Unsupported:** invoking `drizzle-kit migrate` directly. It uses `drizzle.config.ts` → raw `DATABASE_URL` and bypasses these guards. Official commands are `db:migrate:dev` and `db:migrate:test` only.
 
