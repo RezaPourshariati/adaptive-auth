@@ -21,7 +21,9 @@ describe('time off ranges', () => {
   })
 
   it('uses the real local-day length across daylight saving transitions', () => {
-    const fallBack = resolveTimeOffRange({ coverage: 'full', startDate: '2026-11-01' }, TZ)
+    // Vancouver still springs forward in March 2026. Canada permanent-time rules
+    // (tzdata 2026e+) remove the Nov 2026 fall-back, so use the last real one.
+    const fallBack = resolveTimeOffRange({ coverage: 'full', startDate: '2025-11-02' }, TZ)
     const spring = resolveTimeOffRange({ coverage: 'full', startDate: '2026-03-08' }, TZ)
     expect(fallBack.endAt.getTime() - fallBack.startAt.getTime()).toBe(25 * 60 * 60_000)
     expect(spring.endAt.getTime() - spring.startAt.getTime()).toBe(23 * 60 * 60_000)
@@ -33,8 +35,8 @@ describe('time off ranges', () => {
     }, TZ, 'Moe')
     expect(described).toMatchObject({
       coverage: 'full',
-      startsOn: '2026-11-01',
-      endsOn: '2026-11-01',
+      startsOn: '2025-11-02',
+      endsOn: '2025-11-02',
       startLocal: null,
       endLocal: null,
     })

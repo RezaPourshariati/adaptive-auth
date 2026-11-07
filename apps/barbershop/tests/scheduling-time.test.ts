@@ -22,7 +22,8 @@ describe('dST', () => {
   })
 
   it('resolves the fall-back overlap to the earlier instant', () => {
-    const instant = localToInstant('2026-11-01', '01:30', TZ)
-    expect(instant.toISOString()).toBe('2026-11-01T08:30:00.000Z')
+    // Last Vancouver fall-back before Canada permanent-time (tzdata 2026e+).
+    const instant = localToInstant('2025-11-02', '01:30', TZ)
+    expect(instant.toISOString()).toBe('2025-11-02T08:30:00.000Z')
   })
 })
