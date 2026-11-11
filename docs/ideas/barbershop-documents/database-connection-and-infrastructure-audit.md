@@ -18,7 +18,7 @@ Three logical databases run on one local PostgreSQL instance (Docker Compose, po
 | `barbershop_dev`  | Local development                  | App runtime, `db:migrate:dev`, `db:seed` | Only name Development guards accept                      |
 | `barbershop_test` | Integration testing                | `test:integration`, `db:migrate:test`    | Only name Test guards accept                             |
 
-**Production (`barbershop_prod`)** is planning-only. Production credentials must never be configured in this repo.
+**Production (**`barbershop_prod`**)** is planning-only. Production credentials must never be configured in this repo.
 
 **Docker** (`apps/barbershop/docker-compose.yml`):
 
@@ -295,4 +295,4 @@ Do **not**:
 
 ---
 
-_Documents the post–Stage 11 connection model in `apps/barbershop`._
+_Documents the post–Stage 11 connection model in_ `apps/barbershop`_._
