@@ -10,9 +10,7 @@ import {
  * Fail-closed resolver for integration tests.
  * Reads only BARBERSHOP_TEST_DATABASE_URL — never DATABASE_URL or .env.
  */
-export function requireIntegrationTestDatabaseUrl(
-  env: NodeJS.ProcessEnv = process.env,
-): string {
+export function requireIntegrationTestDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.BARBERSHOP_TEST_DATABASE_URL?.trim()
   if (!raw) {
     throw new Error(
