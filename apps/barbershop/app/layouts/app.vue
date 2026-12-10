@@ -5,6 +5,7 @@ const route = useRoute()
 
 const links = [
   { to: '/app/calendar', label: 'Calendar', icon: 'pi pi-calendar' },
+  { to: '/app/day-book', label: 'Day book', icon: 'pi pi-book' },
   { to: '/app', label: 'Overview', icon: 'pi pi-home', exact: true },
   { to: '/app/services', label: 'Services', icon: 'pi pi-list' },
   { to: '/app/team', label: 'Barbers', icon: 'pi pi-users' },
