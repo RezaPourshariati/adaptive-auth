@@ -18,6 +18,12 @@ const openDays = computed(() => (hours.value?.days ?? []).filter(day => !day.clo
       description="A quick read on the shop as it is set up today."
     >
       <NuxtLink
+        to="/app/day-book"
+        class="btn-secondary"
+      >
+        Day book
+      </NuxtLink>
+      <NuxtLink
         to="/app/calendar"
         class="btn-primary"
       >

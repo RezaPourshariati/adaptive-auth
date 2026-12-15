@@ -96,3 +96,15 @@ export const calendarBlockUpdateSchema = z.object({
 export const calendarQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 })
+
+function blankToUndefined(value: unknown) {
+  if (typeof value === 'string' && value.trim() === '')
+    return undefined
+  return value
+}
+
+export const dayBookQuerySchema = z.object({
+  localDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/),
+  staffMemberId: z.preprocess(blankToUndefined, z.string().uuid().optional()),
+  status: z.preprocess(blankToUndefined, z.enum(['confirmed', 'completed', 'cancelled', 'no_show']).optional()),
+})

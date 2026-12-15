@@ -68,6 +68,12 @@ const emit = defineEmits<{
       >Today</span>
     </span>
     <span class="flex-1" />
+    <NuxtLink
+      :to="`/app/day-book?localDate=${date}`"
+      class="btn-ghost"
+    >
+      Day book
+    </NuxtLink>
     <button
       type="button"
       class="btn-ghost"
