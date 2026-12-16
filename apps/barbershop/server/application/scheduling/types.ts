@@ -113,6 +113,38 @@ export interface CalendarDayBlock {
   title: string
 }
 
+export const DAY_BOOK_STATUSES = ['confirmed', 'completed', 'cancelled', 'no_show'] as const
+export type DayBookStatus = (typeof DAY_BOOK_STATUSES)[number]
+
+export interface ListAppointmentsForLocalDateInput {
+  businessId: string
+  localDate: string
+  staffMemberId?: string
+  status?: string
+  now?: Date
+}
+
+export interface DayBookAppointment {
+  id: string
+  staffMemberId: string
+  staffName: string
+  startLocal: string
+  endLocal: string
+  status: DayBookStatus
+  source: AppointmentSource
+  guestName: string
+  guestPhone: string | null
+  services: string[]
+}
+
+export interface DayBook {
+  date: string
+  timezone: string
+  today: string
+  staff: Array<{ id: string, name: string, active: boolean }>
+  appointments: DayBookAppointment[]
+}
+
 export interface CalendarDay {
   date: string
   timezone: string
