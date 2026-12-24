@@ -98,6 +98,12 @@ watch(() => [props.open, props.appointment?.id], () => {
           </dt>
           <dd>{{ statusLabel(appointment.status) }}</dd>
         </div>
+        <p
+          v-if="appointment.status === 'cancelled' || appointment.status === 'no_show'"
+          class="text-sm text-muted"
+        >
+          This visit no longer occupies the chair. It stays here as a historical record.
+        </p>
         <div v-if="appointment.notes">
           <dt class="text-muted">
             Notes

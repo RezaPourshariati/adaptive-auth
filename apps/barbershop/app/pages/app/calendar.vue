@@ -61,7 +61,7 @@ watch(() => data.value?.staff, (staff) => {
 watch(data, (day) => {
   if (!selected.value || !day)
     return
-  const next = day.appointments.find(item => item.id === selected.value?.id)
+  const next = [...day.appointments, ...(day.historicalAppointments ?? [])].find(item => item.id === selected.value?.id)
   if (!next)
     detailOpen.value = false
   else
@@ -382,6 +382,7 @@ function removeBlock(id: string) {
             v-if="data.staff.length > 0 && data.staff.length <= 4"
             :staff="data.staff"
             :appointments="data.appointments"
+            :historical-appointments="data.historicalAppointments ?? []"
             :blocks="data.blocks"
             :shop-hours="data.shopHours"
             :now-local="nowLocal"
@@ -406,6 +407,7 @@ function removeBlock(id: string) {
           <CalendarTimeline
             :staff="data.staff"
             :appointments="data.appointments"
+            :historical-appointments="data.historicalAppointments ?? []"
             :blocks="data.blocks"
             :shop-hours="data.shopHours"
             :now-local="nowLocal"

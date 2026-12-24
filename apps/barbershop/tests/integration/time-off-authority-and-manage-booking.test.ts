@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cancelManagedBooking, viewManagedBooking } from '../../server/application/booking/manage-booking'
 import { dayTimelineForShop } from '../../server/application/booking/public-day'
 import { reserveAtShop } from '../../server/application/booking/public-reservation'
+import { shiftLocalDate } from '../../server/application/booking/public-rules'
 import { cancelAppointment } from '../../server/application/scheduling/cancel-appointment'
 import { cancelCalendarBlock } from '../../server/application/scheduling/cancel-calendar-block'
 import { checkAvailability } from '../../server/application/scheduling/check-availability'
@@ -18,7 +19,7 @@ import { createTimeOff, updateTimeOff } from '../../server/application/schedulin
 import { updateCalendarBlock } from '../../server/application/scheduling/update-calendar-block'
 import * as schema from '../../server/db/schema'
 import { hashManagementToken } from '../../server/domain/booking/management-token'
-import { localToInstant } from '../../server/domain/scheduling/time'
+import { formatLocalDate, localToInstant } from '../../server/domain/scheduling/time'
 import { requireIntegrationTestDatabaseUrl } from './test-database'
 
 const { appointment, appointmentService, business, calendarBlock, service, staffMember, staffService, workingHours } = schema
@@ -26,7 +27,9 @@ const { appointment, appointmentService, business, calendarBlock, service, staff
 const databaseUrl = requireIntegrationTestDatabaseUrl()
 
 const TZ = 'America/Vancouver'
-const DATE = '2026-11-10'
+// Tomorrow in the shop timezone. reserveAtShop checks the real clock, and the
+// public horizon includes this day. 08:00, 10:00, 11:00, and 15:00 stay bookable.
+const DATE = shiftLocalDate(formatLocalDate(new Date(), TZ), 1)
 const NOW = localToInstant(DATE, '08:00', TZ)
 
 describe('phase 5a time off authority and guest management', () => {

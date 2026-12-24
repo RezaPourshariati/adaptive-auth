@@ -138,7 +138,7 @@ describe('calendar integration', () => {
     } as never)
   }
 
-  it('loads one business day in the shop timezone and omits cancelled visits', async () => {
+  it('loads one business day in the shop timezone and keeps cancelled visits historical', async () => {
     const { shop, moe, jamil, cut } = await seedShop()
     const booked = await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [cut.id], source: 'walk_in', guestPhone: null })
     await reserve(shop.id, { staffMemberId: jamil.id, serviceIds: [cut.id], startLocal: '11:00' })
@@ -162,6 +162,58 @@ describe('calendar integration', () => {
     await cancelAppointment(db, { businessId: shop.id, appointmentId: booked.appointment.id })
     day = await getCalendarDay(db, { businessId: shop.id, localDate: DATE, now: NOW })
     expect(day.appointments.some(item => item.id === booked.appointment.id)).toBe(false)
+    expect(day.historicalAppointments.find(item => item.id === booked.appointment.id)).toMatchObject({
+      status: 'cancelled',
+      startLocal: '10:00',
+      guestName: booked.appointment.guestName,
+    })
+    expect(day.historicalAppointments.some(item => item.guestName === 'Other Shop')).toBe(false)
+  })
+
+  it('keeps a cancelled visit visible after that slot is booked again', async () => {
+    const { shop, moe } = await seedShop()
+    const [hour] = await db.insert(service).values({
+      businessId: shop.id,
+      name: 'Hour cut',
+      durationMinutes: 60,
+      priceCents: 6000,
+      active: true,
+    }).returning()
+    await db.insert(staffService).values({
+      businessId: shop.id,
+      staffMemberId: moe.id,
+      serviceId: hour!.id,
+    })
+
+    const customerA = await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [hour!.id], startLocal: '10:00', guestName: 'Customer A' })
+    await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [hour!.id], startLocal: '11:00', guestName: 'Customer B' })
+    await cancelAppointment(db, { businessId: shop.id, appointmentId: customerA.appointment.id })
+
+    const slots = await checkAvailability(db, {
+      businessId: shop.id,
+      serviceIds: [hour!.id],
+      localDate: DATE,
+      staffMemberId: moe.id,
+    }, NOW)
+    expect(slots.slots.some(slot => slot.startLocal === '10:00')).toBe(true)
+
+    const customerC = await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [hour!.id], startLocal: '10:00', guestName: 'Customer C' })
+    const day = await getCalendarDay(db, { businessId: shop.id, localDate: DATE, now: NOW })
+    expect(day.appointments.find(item => item.id === customerC.appointment.id)).toMatchObject({
+      guestName: 'Customer C',
+      status: 'confirmed',
+      startLocal: '10:00',
+      endLocal: '11:00',
+    })
+    expect(day.historicalAppointments.find(item => item.id === customerA.appointment.id)).toMatchObject({
+      guestName: 'Customer A',
+      status: 'cancelled',
+      startLocal: '10:00',
+    })
+    expect(day.appointments.some(item => item.id === customerA.appointment.id)).toBe(false)
+
+    const nextDay = await getCalendarDay(db, { businessId: shop.id, localDate: '2026-09-15', now: NOW })
+    expect(nextDay.historicalAppointments.some(item => item.id === customerA.appointment.id)).toBe(false)
   })
 
   it('shows a closed day and intersects staff hours', async () => {
@@ -220,6 +272,7 @@ describe('calendar integration', () => {
     expect(slots.slots.some(slot => slot.startLocal === '12:00')).toBe(true)
     day = await getCalendarDay(db, { businessId: shop.id, localDate: DATE, now: NOW })
     expect(day.appointments.some(item => item.id === again.appointment.id)).toBe(false)
+    expect(day.historicalAppointments.find(item => item.id === again.appointment.id)?.status).toBe('no_show')
     await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [cut.id], startLocal: '12:00' })
   })
 

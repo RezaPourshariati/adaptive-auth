@@ -235,6 +235,106 @@ describe('scheduling integration', () => {
     expect(result.services).toHaveLength(2)
   })
 
+  it('refills a cancelled gap using the requested service duration', async () => {
+    const { shop, moe, cut, beard } = await seedShop()
+    const extras = await db.insert(service).values([
+      { businessId: shop.id, name: 'Design', durationMinutes: 50, priceCents: 5000, active: true },
+      { businessId: shop.id, name: 'Cut and beard', durationMinutes: 60, priceCents: 5500, active: true },
+      { businessId: shop.id, name: 'Long cut', durationMinutes: 70, priceCents: 7000, active: true },
+    ]).returning()
+    await db.insert(staffService).values(extras.map(row => ({
+      businessId: shop.id,
+      staffMemberId: moe.id,
+      serviceId: row.id,
+    })))
+    const fifty = extras.find(item => item.durationMinutes === 50)!
+    const sixty = extras.find(item => item.durationMinutes === 60)!
+    const seventy = extras.find(item => item.durationMinutes === 70)!
+
+    await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [cut.id], startLocal: '09:00', guestName: 'Gap A' })
+    const middle = await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [cut.id], startLocal: '10:00', guestName: 'Gap B' })
+    await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [cut.id], startLocal: '11:00', guestName: 'Gap C' })
+    await cancelAppointment(db, { businessId: shop.id, appointmentId: middle.appointment.id })
+
+    const cases = [
+      { startLocal: '10:00', serviceId: cut.id, durationMinutes: 40 },
+      { startLocal: '10:00', serviceId: fifty.id, durationMinutes: 50 },
+      { startLocal: '10:00', serviceId: sixty.id, durationMinutes: 60 },
+      { startLocal: '10:10', serviceId: cut.id, durationMinutes: 40 },
+      { startLocal: '10:10', serviceId: fifty.id, durationMinutes: 50 },
+      { startLocal: '10:30', serviceId: beard.id, durationMinutes: 20 },
+    ]
+
+    for (const item of cases) {
+      const slots = await checkAvailability(db, {
+        businessId: shop.id,
+        serviceIds: [item.serviceId],
+        localDate: DATE,
+        staffMemberId: moe.id,
+      }, NOW)
+      expect(slots.durationMinutes).toBe(item.durationMinutes)
+      expect(slots.slots.some(slot => slot.startLocal === item.startLocal)).toBe(true)
+
+      const booked = await reserve(shop.id, {
+        staffMemberId: moe.id,
+        serviceIds: [item.serviceId],
+        startLocal: item.startLocal,
+        guestName: `Gap ${item.durationMinutes} ${item.startLocal}`,
+      })
+      expect(booked.appointment.startAt).toEqual(localToInstant(DATE, item.startLocal, TZ))
+      expect(booked.appointment.endAt.getTime() - booked.appointment.startAt.getTime()).toBe(item.durationMinutes * 60_000)
+      if (item.startLocal === '10:00' && item.durationMinutes === 60)
+        expect(booked.appointment.endAt).toEqual(localToInstant(DATE, '11:00', TZ))
+      await cancelAppointment(db, { businessId: shop.id, appointmentId: booked.appointment.id })
+    }
+
+    const tooLong = await checkAvailability(db, {
+      businessId: shop.id,
+      serviceIds: [seventy.id],
+      localDate: DATE,
+      staffMemberId: moe.id,
+    }, NOW)
+    expect(tooLong.durationMinutes).toBe(70)
+    expect(tooLong.slots.some(slot => slot.startLocal === '10:00')).toBe(false)
+    await expect(reserve(shop.id, { staffMemberId: moe.id, serviceIds: [seventy.id], startLocal: '10:00' }))
+      .rejects
+      .toMatchObject({ code: 'SLOT_UNAVAILABLE' })
+
+    const afterPrevious = await checkAvailability(db, {
+      businessId: shop.id,
+      serviceIds: [beard.id],
+      localDate: DATE,
+      staffMemberId: moe.id,
+    }, NOW)
+    expect(afterPrevious.slots.some(slot => slot.startLocal === '09:40')).toBe(true)
+    const adjacent = await reserve(shop.id, {
+      staffMemberId: moe.id,
+      serviceIds: [beard.id],
+      startLocal: '09:40',
+      guestName: 'Gap adjacent',
+    })
+    expect(adjacent.appointment.startAt).toEqual(localToInstant(DATE, '09:40', TZ))
+    await cancelAppointment(db, { businessId: shop.id, appointmentId: adjacent.appointment.id })
+
+    const combined = await checkAvailability(db, {
+      businessId: shop.id,
+      serviceIds: [cut.id, beard.id],
+      localDate: DATE,
+      staffMemberId: moe.id,
+    }, NOW)
+    expect(combined.durationMinutes).toBe(60)
+    expect(combined.slots.some(slot => slot.startLocal === '10:00')).toBe(true)
+    expect(combined.slots.some(slot => slot.startLocal === '10:10')).toBe(false)
+    const combinedBook = await reserve(shop.id, {
+      staffMemberId: moe.id,
+      serviceIds: [cut.id, beard.id],
+      startLocal: '10:00',
+      guestName: 'Gap combined',
+    })
+    expect(combinedBook.appointment.endAt).toEqual(localToInstant(DATE, '11:00', TZ))
+    await cancelAppointment(db, { businessId: shop.id, appointmentId: combinedBook.appointment.id })
+  })
+
   it('allows adjacent appointments and rejects overlapping ones', async () => {
     const { shop, moe, cut } = await seedShop()
     await reserve(shop.id, { staffMemberId: moe.id, serviceIds: [cut.id], startLocal: '10:00' })

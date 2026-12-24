@@ -5,6 +5,7 @@ import { blockSpan, nowOffsetPx, slotOpen, timelineColumns, timeSlots } from '~/
 const props = defineProps<{
   staff: CalendarStaff[]
   appointments: CalendarAppointment[]
+  historicalAppointments: CalendarAppointment[]
   blocks: CalendarBlockItem[]
   shopHours: { startLocal: string, endLocal: string }
   nowLocal: string | null
@@ -30,8 +31,32 @@ const nowTop = computed(() => {
   return nowOffsetPx(props.shopHours.startLocal, props.nowLocal, props.rowPx, slots.value.length)
 })
 
+const expandedHistory = ref<string | null>(null)
+
 function appointmentsFor(staffId: string) {
   return props.appointments.filter(item => item.staffMemberId === staffId)
+}
+
+function historyGroups(staffId: string) {
+  const groups = new Map<string, CalendarAppointment[]>()
+  for (const item of props.historicalAppointments.filter(row => row.staffMemberId === staffId)) {
+    const list = groups.get(item.startLocal) ?? []
+    list.push(item)
+    groups.set(item.startLocal, list)
+  }
+  return [...groups.entries()].map(([startLocal, items]) => ({ startLocal, items }))
+}
+
+function historyKey(staffId: string, startLocal: string) {
+  return `${staffId}-${startLocal}`
+}
+
+function historyOverlaps(appointment: CalendarAppointment) {
+  return props.historicalAppointments.some(item =>
+    item.staffMemberId === appointment.staffMemberId
+    && item.startLocal < appointment.endLocal
+    && appointment.startLocal < item.endLocal,
+  )
 }
 
 function blocksFor(staffId: string) {
@@ -148,7 +173,8 @@ function showLabel(slot: string) {
               <button
                 v-if="spanFor(appointment.startLocal, appointment.endLocal)"
                 type="button"
-                class="z-20 mx-0.5 my-px min-h-0 overflow-hidden border-l-4 border-accent p-0"
+                class="z-20 my-px min-h-0 overflow-hidden border-l-4 border-accent p-0"
+                :class="historyOverlaps(appointment) ? 'ml-0.5 mr-[38%]' : 'mx-0.5'"
                 :style="{ gridColumn: column + 2, gridRow: `${spanFor(appointment.startLocal, appointment.endLocal)!.start + 1} / ${spanFor(appointment.startLocal, appointment.endLocal)!.end + 1}` }"
                 :data-appointment="appointment.id"
                 :aria-label="`${appointment.guestName} ${appointment.startLocal}`"
@@ -159,6 +185,50 @@ function showLabel(slot: string) {
                   :compact="spanFor(appointment.startLocal, appointment.endLocal)!.end - spanFor(appointment.startLocal, appointment.endLocal)!.start < 2"
                 />
               </button>
+            </template>
+            <template
+              v-for="group in historyGroups(member.id)"
+              :key="historyKey(member.id, group.startLocal)"
+            >
+              <div
+                v-if="spanFor(group.startLocal, group.items[0]!.endLocal)"
+                class="z-30 mr-0.5 flex w-[36%] flex-col gap-0.5 justify-self-end self-start overflow-hidden"
+                :style="{ gridColumn: column + 2, gridRow: `${spanFor(group.startLocal, group.items[0]!.endLocal)!.start + 1} / ${spanFor(group.startLocal, group.items[0]!.endLocal)!.end + 1}` }"
+              >
+                <button
+                  v-if="group.items.length > 1 && expandedHistory !== historyKey(member.id, group.startLocal)"
+                  type="button"
+                  class="min-h-6 truncate rounded border border-dashed border-stone-400 bg-paper-deep px-1 text-left text-xs font-semibold text-muted"
+                  :aria-label="`${group.items.length} historical appointments at ${group.startLocal}`"
+                  @click="expandedHistory = historyKey(member.id, group.startLocal)"
+                >
+                  {{ group.items.length }} historical
+                </button>
+                <template v-else>
+                  <button
+                    v-for="item in group.items"
+                    :key="item.id"
+                    type="button"
+                    class="min-h-6 overflow-hidden p-0 text-left"
+                    :data-historical="item.id"
+                    :aria-label="`${item.guestName} ${item.startLocal} ${item.status === 'no_show' ? 'No-show' : 'Cancelled'}`"
+                    @click="emit('appointment', item)"
+                  >
+                    <CalendarAppointmentBlock
+                      :appointment="item"
+                      compact
+                    />
+                  </button>
+                  <button
+                    v-if="group.items.length > 1"
+                    type="button"
+                    class="text-left text-xs text-muted"
+                    @click="expandedHistory = null"
+                  >
+                    Hide
+                  </button>
+                </template>
+              </div>
             </template>
           </template>
         </div>

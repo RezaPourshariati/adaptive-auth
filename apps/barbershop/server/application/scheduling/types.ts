@@ -145,6 +145,10 @@ export interface DayBook {
   appointments: DayBookAppointment[]
 }
 
+export interface CalendarDayHistoricalAppointment extends Omit<CalendarDayAppointment, 'status'> {
+  status: 'cancelled' | 'no_show'
+}
+
 export interface CalendarDay {
   date: string
   timezone: string
@@ -154,6 +158,9 @@ export interface CalendarDay {
   closed: boolean
   shopHours: { startLocal: string, endLocal: string } | null
   staff: CalendarDayStaff[]
+  /** Confirmed and completed visits. These are the only appointments that occupy time. */
   appointments: CalendarDayAppointment[]
+  /** Cancelled and no-show visits whose original start falls on this shop-local date. Display only. */
+  historicalAppointments: CalendarDayHistoricalAppointment[]
   blocks: CalendarDayBlock[]
 }

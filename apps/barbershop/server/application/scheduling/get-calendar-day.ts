@@ -6,7 +6,7 @@ import { schedulingError } from '../../domain/scheduling/errors'
 import { intersectLocalIntervals } from '../../domain/scheduling/hours'
 import { formatLocalDate, formatLocalHm, localDayBounds, sundayWeekday } from '../../domain/scheduling/time'
 import { pickBarberOrder } from './pick-barber'
-import { OCCUPYING_STATUSES } from './types'
+import { DAY_BOOK_STATUSES, OCCUPYING_STATUSES } from './types'
 
 function hm(value: unknown): string {
   return String(value).slice(0, 5)
@@ -23,6 +23,55 @@ function clipBlockToDay(
   return {
     startLocal: formatLocalHm(start, timeZone),
     endLocal: endAt >= bounds.end ? '24:00' : formatLocalHm(endAt, timeZone),
+  }
+}
+
+function mapAppointment<Status extends 'confirmed' | 'completed' | 'cancelled' | 'no_show'>(
+  row: {
+    id: string
+    staffMemberId: string
+    startAt: Date
+    endAt: Date
+    source: CalendarDay['appointments'][number]['source']
+    guestName: string
+    guestPhone: string | null
+    guestEmail: string | null
+    notes: string | null
+    timezone: string
+  },
+  services: Array<{
+    appointmentId: string
+    serviceNameSnapshot: string
+    durationMinutesSnapshot: number
+    priceCentsSnapshot: number
+    sortOrder: number
+  }>,
+  timeZone: string,
+  status: Status,
+) {
+  return {
+    id: row.id,
+    staffMemberId: row.staffMemberId,
+    startAt: row.startAt.toISOString(),
+    endAt: row.endAt.toISOString(),
+    startLocal: formatLocalHm(row.startAt, timeZone),
+    endLocal: formatLocalHm(row.endAt, timeZone),
+    status,
+    source: row.source,
+    guestName: row.guestName,
+    guestPhone: row.guestPhone,
+    guestEmail: row.guestEmail,
+    notes: row.notes,
+    timezone: row.timezone,
+    services: services
+      .filter(item => item.appointmentId === row.id)
+      .sort((left, right) => left.sortOrder - right.sortOrder)
+      .map(item => ({
+        serviceNameSnapshot: item.serviceNameSnapshot,
+        durationMinutesSnapshot: item.durationMinutesSnapshot,
+        priceCentsSnapshot: item.priceCentsSnapshot,
+        sortOrder: item.sortOrder,
+      })),
   }
 }
 
@@ -46,13 +95,19 @@ export async function getCalendarDay(db: DbExecutor, input: GetCalendarDayInput)
     : null
 
   const members = await db.select().from(staffMember).where(eq(staffMember.businessId, shop.id))
-  const appointments = await db.select().from(appointment).where(and(
+  const dayAppointments = await db.select().from(appointment).where(and(
     eq(appointment.businessId, shop.id),
-    inArray(appointment.status, [...OCCUPYING_STATUSES]),
+    inArray(appointment.status, [...DAY_BOOK_STATUSES]),
     lt(appointment.startAt, bounds.end),
     gt(appointment.endAt, bounds.start),
   )).orderBy(asc(appointment.startAt))
-  const appointmentIds = appointments.map(row => row.id)
+  const appointments = dayAppointments.filter(row => (OCCUPYING_STATUSES as readonly string[]).includes(row.status))
+  const historical = dayAppointments.filter(row =>
+    (row.status === 'cancelled' || row.status === 'no_show')
+    && row.startAt >= bounds.start
+    && row.startAt < bounds.end,
+  )
+  const appointmentIds = [...appointments, ...historical].map(row => row.id)
   const services = appointmentIds.length
     ? await db.select().from(appointmentService).where(inArray(appointmentService.appointmentId, appointmentIds))
     : []
@@ -65,6 +120,8 @@ export async function getCalendarDay(db: DbExecutor, input: GetCalendarDayInput)
 
   const referenced = new Set<string>()
   for (const row of appointments)
+    referenced.add(row.staffMemberId)
+  for (const row of historical)
     referenced.add(row.staffMemberId)
   for (const row of blocks) {
     if (row.staffMemberId)
@@ -94,30 +151,8 @@ export async function getCalendarDay(db: DbExecutor, input: GetCalendarDayInput)
     closed: shopInterval == null,
     shopHours: shopInterval,
     staff,
-    appointments: appointments.map(row => ({
-      id: row.id,
-      staffMemberId: row.staffMemberId,
-      startAt: row.startAt.toISOString(),
-      endAt: row.endAt.toISOString(),
-      startLocal: formatLocalHm(row.startAt, shop.timezone),
-      endLocal: formatLocalHm(row.endAt, shop.timezone),
-      status: row.status as 'confirmed' | 'completed',
-      source: row.source,
-      guestName: row.guestName,
-      guestPhone: row.guestPhone,
-      guestEmail: row.guestEmail,
-      notes: row.notes,
-      timezone: row.timezone,
-      services: services
-        .filter(item => item.appointmentId === row.id)
-        .sort((left, right) => left.sortOrder - right.sortOrder)
-        .map(item => ({
-          serviceNameSnapshot: item.serviceNameSnapshot,
-          durationMinutesSnapshot: item.durationMinutesSnapshot,
-          priceCentsSnapshot: item.priceCentsSnapshot,
-          sortOrder: item.sortOrder,
-        })),
-    })),
+    appointments: appointments.map(row => mapAppointment(row, services, shop.timezone, row.status as 'confirmed' | 'completed')),
+    historicalAppointments: historical.map(row => mapAppointment(row, services, shop.timezone, row.status as 'cancelled' | 'no_show')),
     blocks: blocks.map((row) => {
       const visible = clipBlockToDay(row.startAt, row.endAt, bounds, shop.timezone)
       return {
