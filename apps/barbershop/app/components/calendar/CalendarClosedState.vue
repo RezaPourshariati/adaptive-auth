@@ -19,6 +19,7 @@ const emit = defineEmits<{
     <CalendarDayList
       :staff="day.staff"
       :appointments="day.appointments"
+      :historical-appointments="day.historicalAppointments ?? []"
       :blocks="day.blocks"
       @appointment="emit('appointment', $event)"
       @block="emit('block', $event)"

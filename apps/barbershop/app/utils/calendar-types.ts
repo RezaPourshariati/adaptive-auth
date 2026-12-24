@@ -25,7 +25,7 @@ export interface CalendarAppointment {
   endAt: string
   startLocal: string
   endLocal: string
-  status: 'confirmed' | 'completed'
+  status: 'confirmed' | 'completed' | 'cancelled' | 'no_show'
   source: 'online' | 'phone' | 'walk_in' | 'staff_created'
   guestName: string
   guestPhone: string | null
@@ -55,6 +55,7 @@ export interface CalendarDayView {
   shopHours: CalendarHours | null
   staff: CalendarStaff[]
   appointments: CalendarAppointment[]
+  historicalAppointments: CalendarAppointment[]
   blocks: CalendarBlockItem[]
 }
 

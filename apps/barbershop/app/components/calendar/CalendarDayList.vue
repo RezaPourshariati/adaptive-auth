@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { CalendarAppointment, CalendarBlockItem, CalendarStaff } from '~/utils/calendar-types'
-import { blockTimeLabel, sourceLabel } from '~/utils/calendar-layout'
+import { blockTimeLabel, sourceLabel, statusLabel } from '~/utils/calendar-layout'
 
 const props = defineProps<{
   staff: CalendarStaff[]
   appointments: CalendarAppointment[]
+  historicalAppointments: CalendarAppointment[]
   blocks: CalendarBlockItem[]
 }>()
 
@@ -14,6 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const rows = computed(() => [...props.appointments].sort((left, right) => left.startLocal.localeCompare(right.startLocal)))
+const historyRows = computed(() => [...props.historicalAppointments].sort((left, right) => left.startLocal.localeCompare(right.startLocal)))
 const blockRows = computed(() => [...props.blocks].sort((left, right) => left.startLocal.localeCompare(right.startLocal)))
 
 function barberName(id: string) {
@@ -48,6 +50,35 @@ function barberName(id: string) {
           <span class="font-medium">{{ appointment.startLocal }}–{{ appointment.endLocal }}</span>
           {{ appointment.guestName }}
           <span class="text-muted">· {{ barberName(appointment.staffMemberId) }} · {{ sourceLabel(appointment.source) }}</span>
+        </button>
+      </li>
+    </ul>
+    <h2 class="mb-2 text-sm font-medium text-muted">
+      Cancelled and no-show
+    </h2>
+    <p
+      v-if="!historyRows.length"
+      class="mb-4 text-sm text-muted"
+    >
+      No cancelled or no-show visits on this day.
+    </p>
+    <ul
+      v-else
+      class="mb-4 flex flex-col gap-2"
+    >
+      <li
+        v-for="appointment in historyRows"
+        :key="appointment.id"
+      >
+        <button
+          type="button"
+          class="min-h-11 w-full rounded border border-dashed border-stone-400 bg-paper-deep px-3 py-2 text-left text-muted"
+          :data-historical="appointment.id"
+          @click="emit('appointment', appointment)"
+        >
+          <span class="font-medium">{{ appointment.startLocal }}–{{ appointment.endLocal }}</span>
+          {{ appointment.guestName }}
+          <span>· {{ statusLabel(appointment.status) }} · {{ barberName(appointment.staffMemberId) }} · {{ sourceLabel(appointment.source) }}</span>
         </button>
       </li>
     </ul>
