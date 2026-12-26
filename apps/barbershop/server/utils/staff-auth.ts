@@ -52,10 +52,10 @@ export async function requireStaff(event: Parameters<typeof getCookie>[0]) {
 }
 
 /** Admin-equivalent. Manager and barber sessions are rejected with 403. */
-export async function requireOwner(event: Parameters<typeof getCookie>[0]) {
+export async function requireOwner(event: Parameters<typeof getCookie>[0], action?: string) {
   const user = await requireStaff(event)
   try {
-    assertOwnerRole(user.role)
+    assertOwnerRole(user.role, action)
   }
   catch (error) {
     if (error instanceof Error)

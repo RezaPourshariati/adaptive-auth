@@ -1,56 +1,43 @@
-import { and, eq } from 'drizzle-orm'
-import { replaceStaffServices } from '#server/application/staff-services'
+import type { UpdateBarberResult } from '#server/application/team'
+import { updateBarber } from '#server/application/team'
 import { getDb } from '#server/db/client'
-import { staffMember } from '#server/db/schema'
 import { assertName } from '#server/domain/rules'
 import { badRequest, notFound, throwDomain } from '#server/utils/http-error'
-import { requireStaff } from '#server/utils/staff-auth'
-import { staffBodySchema } from '#server/validation/config'
+import { requireOwner } from '#server/utils/staff-auth'
+import { staffIdSchema, staffUpdateBodySchema } from '#server/validation/config'
 
 export default defineEventHandler(async (event) => {
-  const user = await requireStaff(event)
-  const id = getRouterParam(event, 'id')
-  if (!id)
-    badRequest('Staff id is required.')
+  const user = await requireOwner(event, 'manage barbers')
+  const id = staffIdSchema.safeParse(getRouterParam(event, 'id'))
+  if (!id.success)
+    notFound('Barber not found.')
 
-  const parsed = staffBodySchema.safeParse(await readBody(event))
+  const parsed = staffUpdateBodySchema.safeParse(await readBody(event))
   if (!parsed.success)
     badRequest('Check the barber fields and try again.')
 
-  let name: string
+  let result: UpdateBarberResult
   try {
-    name = assertName(parsed.data.name)
-  }
-  catch (error) {
-    throwDomain(error)
-  }
-
-  const db = getDb()
-  const current = await db.select().from(staffMember).where(and(
-    eq(staffMember.id, id),
-    eq(staffMember.businessId, user.businessId),
-  )).limit(1)
-  if (!current[0])
-    notFound('Barber not found.')
-
-  try {
-    const updated = await db.transaction(async (tx) => {
-      const [row] = await tx.update(staffMember).set({
-        name,
-        specialty: parsed.data.specialty?.trim() || null,
-        active: parsed.data.active,
-        updatedAt: new Date(),
-      }).where(eq(staffMember.id, id)).returning()
-      await replaceStaffServices(tx, {
-        businessId: user.businessId,
-        staffMemberId: id,
-        serviceIds: parsed.data.serviceIds,
-      })
-      return row
+    result = await updateBarber(getDb(), {
+      businessId: user.businessId,
+      staffMemberId: id.data,
+      name: assertName(parsed.data.name),
+      specialty: parsed.data.specialty?.trim() || null,
+      active: parsed.data.active,
+      serviceIds: parsed.data.serviceIds,
+      keepUpcomingVisits: parsed.data.keepUpcomingVisits,
     })
-    return { staff: { ...updated, serviceIds: parsed.data.serviceIds } }
   }
   catch (error) {
     throwDomain(error)
   }
+
+  if (result.outcome === 'confirmation_required') {
+    throw createError({
+      statusCode: 409,
+      statusMessage: `${result.total} confirmed upcoming ${result.total === 1 ? 'visit is' : 'visits are'} still booked with this barber.`,
+      data: { code: 'STAFF_HAS_UPCOMING_VISITS', total: result.total, visits: result.visits },
+    })
+  }
+  return { staff: result.staff }
 })

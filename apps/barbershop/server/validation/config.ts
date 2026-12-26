@@ -45,6 +45,12 @@ export const staffBodySchema = z.object({
   serviceIds: z.array(z.string().uuid()),
 })
 
+export const staffUpdateBodySchema = staffBodySchema.extend({
+  keepUpcomingVisits: z.boolean().optional(),
+})
+
+export const staffIdSchema = z.string().uuid()
+
 export const availabilityQuerySchema = z.object({
   localDate: z.string(),
   serviceIds: z.preprocess((value) => {

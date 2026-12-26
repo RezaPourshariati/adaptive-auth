@@ -3,11 +3,11 @@ import { getDb } from '../../db/client'
 import { staffMember } from '../../db/schema'
 import { assertName } from '../../domain/rules'
 import { badRequest, throwDomain } from '../../utils/http-error'
-import { requireStaff } from '../../utils/staff-auth'
+import { requireOwner } from '../../utils/staff-auth'
 import { staffBodySchema } from '../../validation/config'
 
 export default defineEventHandler(async (event) => {
-  const user = await requireStaff(event)
+  const user = await requireOwner(event, 'manage barbers')
   const parsed = staffBodySchema.safeParse(await readBody(event))
   if (!parsed.success)
     badRequest('Check the barber fields and try again.')
